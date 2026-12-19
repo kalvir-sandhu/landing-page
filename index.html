@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kalvir Sandhu — Technology Leader • Software Architect • Entrepreneur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--moss:#8fae78;--mist:#e3ebd9;--lantern:#f0b765;--ink:rgba(227,235,217,.78);--line:rgba(227,235,217,.2)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:linear-gradient(#1f4a47,#b3c4aa);color:var(--mist);font:400 1rem/1.65 'Hanken Grotesk',system-ui,sans-serif}
+#forest{position:fixed;inset:0;width:100%;height:100%;display:block}
+a{color:var(--lantern);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--lantern);outline-offset:3px}
+h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:500;margin:0;line-height:1.1}
+.nav{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem 1.5rem;pointer-events:none;text-shadow:0 1px 12px rgba(0,0,0,.6)}
+.nav>*,.nav a,.nav button{pointer-events:auto}
+.nav a{color:var(--mist);text-decoration:none;padding:.3rem 0;border-bottom:1px solid transparent}
+.nav a:hover,.nav a[aria-current]{border-bottom-color:var(--lantern)}
+#brand{font:500 1.1rem Fraunces,serif}
+body:not(.open) #brand{visibility:hidden}
+.navr{display:flex;align-items:center;gap:1.4rem}
+.btn{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1.1rem;border:1px solid rgba(240,183,101,.6);border-radius:999px;background:rgba(8,16,12,.35);color:var(--lantern);font:inherit;font-size:.9rem;cursor:pointer;text-decoration:none}
+.btn:hover{background:rgba(240,183,101,.16)}
+.home{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:12rem 1.5rem 1.75rem;background:linear-gradient(to top,rgba(6,12,9,.85),rgba(6,12,9,0));transition:opacity .5s,visibility .5s}
+body.open .home{opacity:0;visibility:hidden}
+.home h1{font-size:clamp(3.4rem,10vw,8.5rem);font-weight:300;letter-spacing:-.03em;line-height:.92;font-variation-settings:'opsz' 144}
+.role{font-size:clamp(1.05rem,2vw,1.3rem);margin:1rem 0 2rem;max-width:32rem;color:var(--ink)}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,19rem));gap:1.5rem}
+.paths a{display:block;border-top:1px solid rgba(227,235,217,.45);padding-top:.8rem;color:var(--ink);text-decoration:none}
+.paths b{display:block;font:500 1.8rem Fraunces,serif;color:var(--mist)}
+.paths a:hover b{color:var(--lantern)}
+.fine{margin:2.5rem 0 0;font-size:.8rem;opacity:.7}
+.home .fine{margin-top:1.8rem}
+.panel{position:fixed;top:0;bottom:0;right:0;z-index:20;width:100%;overflow-y:auto;background:rgba(8,16,12,.8);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:5.5rem 1.5rem 4rem;transform:translateX(2rem);opacity:0;visibility:hidden;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .5s,visibility .6s;outline:none;scrollbar-width:thin}
+body.open .panel{transform:none;opacity:1;visibility:visible}
+@media(min-width:960px){.panel{width:min(800px,58vw);padding-inline:3rem;border-left:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.panel,.home{transition:none}}
+.wrap{max-width:44rem;margin:0 auto}
+.wrap>h1,#cv h1{font-size:clamp(2.3rem,5vw,3.3rem);font-weight:400;letter-spacing:-.02em}
+.sub{color:var(--ink);margin:.7rem 0 1.4rem;max-width:36rem}
+.cv-region{margin-top:3rem}
+.cv-region-title{font-size:1.9rem;font-weight:400}
+.cv-location-title{font-size:1.15rem;font-style:italic;font-weight:400;color:var(--moss);margin:2rem 0 1rem}
+.cv-timeline{border-left:1px solid var(--line)}
+.cv-item{position:relative;padding:0 0 1.6rem 1.4rem}
+.cv-item::before{content:'';position:absolute;left:-4px;top:.55rem;width:7px;height:7px;border-radius:50%;background:var(--moss)}
+.cv-item.highlighted::before{background:var(--lantern);box-shadow:0 0 10px var(--lantern)}
+.cv-item-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .8rem}
+.cv-item-title{font-size:1.1rem;font-weight:600}
+.cv-role{font-style:italic;color:var(--moss)}
+.cv-date{margin-left:auto;font-size:.85rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.cv-item p,.cv-item ul{margin:.4rem 0 0;color:var(--ink)}
+.cv-item ul{padding-left:1.1rem}.cv-item li{margin:.3rem 0}
+.cv-item strong,.cv-compact-list strong{color:var(--mist);font-weight:600}
+.cv-grid{display:grid;gap:2rem;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));margin-top:1.2rem}
+.cv-card h3,.cv-paper-box h3{font-size:1.1rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.cv-compact-list{list-style:none;padding:0;margin:.6rem 0 0;color:var(--ink)}.cv-compact-list li{margin:.4rem 0}
+.cv-paper-box{margin-top:1.8rem}.cv-paper-box p{margin:.5rem 0 0}
+.photo{margin-top:1.8rem}.photo img{display:block;width:100%;max-height:18rem;object-fit:cover;border-radius:4px}
+.travel-grid{margin-top:2.2rem}
+.travel-card{padding:1.3rem 0;border-top:1px solid var(--line)}
+.travel-location{font-size:.85rem;color:var(--moss)}
+.travel-card-title{font-size:1.35rem;margin:.2rem 0 .4rem}
+.travel-card-body{margin:0;color:var(--ink)}
+</style>
+</head>
+<body>
+<canvas id="forest" aria-hidden="true"></canvas>
+
+<nav class="nav" aria-label="Primary">
+  <a id="brand" href="#home">Kalvir Sandhu</a>
+  <div class="navr">
+    <a href="#cv" data-v="cv">CV</a>
+    <a href="#travels" data-v="travels">Travels</a>
+    <button id="walk" class="btn" type="button" aria-pressed="false">Pause walk</button>
+  </div>
+</nav>
+
+<header class="home">
+  <h1>Kalvir<br />Sandhu</h1>
+  <p class="role">Technology leader, software architect and entrepreneur.</p>
+  <div class="paths">
+    <a href="#cv"><b>CV</b>From a BBC Micro classroom in 1988 to Front End Engineering Lead at Shopify.</a>
+    <a href="#travels"><b>Travels</b>Rainforests, temples and canals, in nine stops.</a>
+  </div>
+  <p class="fine">&copy; 2026 Kalvir Sandhu. All rights reserved.</p>
+</header>
+
+<main id="panel" class="panel" tabindex="-1" inert>
+  <section id="cv" hidden aria-label="CV"><div class="wrap">
+    <h1>CV</h1>
+    <p class="sub">Kalvir Sandhu, technology leader, software architect and entrepreneur.</p>
+    <button id="read" class="btn" type="button">Read aloud</button>
+    <div id="post-content">
+          <section class="cv-region">
+            <h2 class="cv-region-title">
+              <span class="flag-icon">🇬🇧</span> United Kingdom
+            </h2>
+
+            <!-- BERKSHIRE -->
+            <div class="cv-group">
+              <h3 class="cv-location-title">Berkshire, UK</h3>
+              <div class="cv-timeline">
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Alwyn Infant School</h4>
+                    <span class="cv-date">1988</span>
+                  </div>
+                  <p>Managed and taught other children in the class <a href="https://en.wikipedia.org/wiki/BBC_Micro" target="_blank" rel="noopener">BBC Computers</a> and the <a href="http://classicacorn.computinghistory.org.uk/8bit_focus/logo/logo.html" target="_blank" rel="noopener">Turtle</a> to draw creative images on paper.</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">High Wycombe Software Development Agency</h4>
+                    <span class="cv-date">1994</span>
+                  </div>
+                  <p>Work experience placement to work on the <a href="https://en.wikipedia.org/wiki/Apple_Newton" target="_blank" rel="noopener">Apple Newton</a> device to implement the first wired ethernet networking connection to work with TCP/IP.</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Altwood C of E School</h4>
+                    <span class="cv-date">1994 &ndash; 1998</span>
+                  </div>
+                  <ul>
+                    <li><strong>1994:</strong> Schools online project, working with Anglia University for 5 schools being on the internet. Forums and BBS boards.</li>
+                    <li><strong>1996:</strong> Constructed an internal network of computers for the library, such that students can access curriculum content on the internet.</li>
+                    <li><strong>1996:</strong> When PCs weren't being used across the school network, used downtime screensavers to process <a href="https://setiathome.berkeley.edu" target="_blank" rel="noopener">Seti @ Home</a> data chunks from Berkeley.</li>
+                    <li><strong>1997:</strong> Visual Basic windows desktop application allowing teachers to input student grades to mail merge them into printed reports over pen and paper across the whole school.</li>
+                    <li><strong>1998:</strong> A Levels in Physics, Chemistry, and Mathematics (BBB).</li>
+                  </ul>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Nortel</h4>
+                    <span class="cv-date">1996</span>
+                  </div>
+                  <p>6-week summer work placement at Maidenhead. Worked on networking infrastructure and global FDDI (Fiber Distributed Data Interface) connections with Canada and other offices. Upgraded routers with ARP tables via COM3 port interfaces. Built their first internal Intranet using HTML 1.0/CSS and Netscape 1.0.</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Retail Experience</h4>
+                    <span class="cv-date">1996 &ndash; 1998</span>
+                  </div>
+                  <ul>
+                    <li><strong><a href="https://www.burgerking.co.uk" target="_blank" rel="noopener">Burger King</a>:</strong> Achieved the fastest Whopper making time while working as a student.</li>
+                    <li><strong><a href="https://www.marksandspencer.com" target="_blank" rel="noopener">Marks and Spencer</a>:</strong> Checkout operations.</li>
+                    <li><strong><a href="https://www.game.co.uk" target="_blank" rel="noopener">GAME</a> (1996–1998):</strong> Demonstrated the latest gaming setups, including Gran Turismo (launch of PS1), and supported customers with PC gaming setups.</li>
+                  </ul>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Tandem Computers / Compaq Computers</h4>
+                    <span class="cv-date">1999 &ndash; 2000</span>
+                  </div>
+                  <p><a href="https://en.wikipedia.org/wiki/The_Year_in_Industry" target="_blank" rel="noopener">Year In Industry</a> program to work with Compaq Computers, including weekend training excursions at universities. Automated Europe-wide metric collections for support centers. Prepared for Y2K non-millennium bug transition with cellular and telecom failover systems. Implemented new Lucent telephony from Nortel (digital VOIP).</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Summer Placements</h4>
+                    <span class="cv-date">2000 &ndash; 2003</span>
+                  </div>
+                  <ul>
+                    <li><strong>2001:</strong> GlaxoSmithKline &mdash; packing toothpaste tubes.</li>
+                    <li><strong>2002:</strong> <a href="https://www.sainsburys.co.uk" target="_blank" rel="noopener">Sainsbury's</a> &mdash; night shifts.</li>
+                    <li><strong>2003:</strong> Teleresearch company on behalf of the UK government for climate carbon offset research.</li>
+                  </ul>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- SOUTHAMPTON -->
+            <div class="cv-group">
+              <h3 class="cv-location-title">Southampton, UK</h3>
+              <div class="cv-timeline">
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Southampton University</h4>
+                    <span class="cv-date">2000 &ndash; 2003</span>
+                  </div>
+                  <p><strong>BSc Computer Science with Distributed Systems</strong></p>
+                  <ul>
+                    <li><strong>Dissertation:</strong> Constructed a mobile phone application using Java MIDP to analyze road sign symbols using Computer Vision techniques and a SOAP web-based service for lookup.</li>
+                    <li><strong><a href="https://www.susu.org" target="_blank" rel="noopener">SUSU.org</a>:</strong> Built and managed students' union forum and social software for thousands of students.</li>
+                    <li><strong>Martial Arts:</strong> Trained under Sijo Dutton in <a href="https://www.hlksoton.co.uk" target="_blank" rel="noopener">Hung Leng Kuen Kung Fu</a> for 3 years across all forms.</li>
+                    <li><strong>Last.fm / AudioScrobbler:</strong> Worked with developers in 2003 to build AudioScrobbler, contributing early code to Last.fm founders.</li>
+                  </ul>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- LONDON -->
+            <div class="cv-group">
+              <h3 class="cv-location-title">London, UK</h3>
+              <div class="cv-timeline">
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Complinet &mdash; Thomson Reuters</h4>
+                    <span class="cv-date">2003 &ndash; 2006</span>
+                  </div>
+                  <ul>
+                    <li><strong>KYC Sanction Search Service:</strong> Java-based search system with desktop and web clients to search individuals on international financial sanction lists. Full Enterprise .NET desktop software for banks to process customer databases locally.</li>
+                    <li><strong>Media Search Service:</strong> Indexed 300k news articles daily, extracting names via NLP (Named Entity Extraction) for clients such as GE Money, Deutsche Bank, and Crédit Agricole.</li>
+                    <li><strong>Java Enterprise & Web 2.0:</strong> Introduced Enterprise Java for global load-balanced high-availability solutions. Built early Web 2.0 components (Javascript autocomplete) and configured physical servers with openSUSE VM virtualization at <a href="https://en.wikipedia.org/wiki/Aptum_Technologies" target="_blank" rel="noopener">Peer1</a> in Vancouver.</li>
+                  </ul>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Arrival Education</h4>
+                    <span class="cv-role">Co-Founder</span>
+                    <span class="cv-date">2006 &ndash; 2007</span>
+                  </div>
+                  <p>Co-founded <a href="https://find-and-update.company-information.service.gov.uk/company/05066442/officers" target="_blank" rel="noopener">Arrival Education</a>. Built software to analyze sales leads and index news data for lead discovery opportunities.</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Obimesh Consulting</h4>
+                    <span class="cv-date">2007 &ndash; 2011</span>
+                  </div>
+                  <ul>
+                    <li><strong><a href="https://twitterfeed.com" target="_blank" rel="noopener">Twitterfeed</a>:</strong> Built system to <a href="https://www.wired.com/story/wireds-guide-to-the-uk-twitterati/" target="_blank" rel="noopener">update Twitter from RSS feeds in real-time</a>. Published 6M RSS feeds every 24 hours on a Ruby EventMachine stack over RabbitMQ.</li>
+                    <li><strong>Cookmarkit:</strong> Family recipe bookmarking service.</li>
+                    <li><strong><a href="https://www.thersa.org" target="_blank" rel="noopener">The RSA</a>:</strong> Strategic advisor on the future use of digital technology in Britain.</li>
+                    <li><strong>Social Innovation / <a href="https://wearefuturegov.com" target="_blank" rel="noopener">FutureGov</a>:</strong> Built <em>AccessCity</em> (SICamp 2008) for reporting unaccessible TfL entrances via mobile. Drafted Barnet Council digital strategy, advised Greater London Authority on open data, and created <em>TweetyHall</em>.</li>
+                    <li><strong>Hophive:</strong> Indexed tweets using NLP for address extractions to connect neighborhood stories with <a href="https://www.timeout.com" target="_blank" rel="noopener">Timeout</a> and <a href="https://www.theguardian.com" target="_blank" rel="noopener">The Guardian</a>.</li>
+                    <li><strong><a href="https://www.theguardian.com/uk" target="_blank" rel="noopener">The Guardian</a>:</strong> Built a <a href="https://www.theguardian.com/open-platform/client-libraries" target="_blank" rel="noopener">Ruby library</a> for their open data platform launch.</li>
+                    <li><strong><a href="https://www.jobsgopublic.com/" target="_blank" rel="noopener">JobsGoPublic</a> (CTO):</strong> Led migration from ColdFusion to Rails, introduced Agile practices, and overhauled DevOps.</li>
+                  </ul>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">London Ruby User Group (LRUG)</h4>
+                    <span class="cv-date">2008 &ndash; 2011</span>
+                  </div>
+                  <p>Organized <a href="http://rubymanor.org" target="_blank" rel="noopener">Ruby Manor</a> UK conference. Spoke monthly at LRUG meetups on real-time web, EventMachine optimizations, and async threading.</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">GoFreeRange</h4>
+                    <span class="cv-role">Co-Founder</span>
+                    <span class="cv-date">2009 &ndash; 2011</span>
+                  </div>
+                  <p>Co-founded London Ruby agency alongside James Adam and Tom Ward.</p>
+                  <ul>
+                    <li><strong><a href="https://www.telefonica.com/en/" target="_blank" rel="noopener">Telefonica</a> / <a href="https://www.o2.co.uk" target="_blank" rel="noopener">O2</a>:</strong> Wrote Ruby library for SMSCs to capture and forward SMS messages into APIs.</li>
+                    <li><strong><a href="https://mubi.com/en/films" target="_blank" rel="noopener">Mubi</a>:</strong> Upgraded platform from Rails 2 to Rails 3 and optimized development workflows.</li>
+                    <li><strong><a href="https://www.theguardian.com/technology/2010/dec/04/chromaroma-gameification-mudlark-london" target="_blank" rel="noopener">Chromaroma</a>:</strong> Gamified TfL travel using Oyster card taps and data APIs.</li>
+                    <li><strong><a href="https://gds.blog.gov.uk/2011/07/29/alpha-gov-uk-wrap-up/" target="_blank" rel="noopener">Alpha.gov</a>:</strong> Designed and proposed architectural approach to rebuild UK government services using modern HTML/JS/Rails stack at the Cabinet Office.</li>
+                    <li><strong><a href="http://www.voicenet-solutions.com/" target="_blank" rel="noopener">Voicenet</a>:</strong> Wrote a programmable VoIP handling DSL in Ruby (pre-Twilio).</li>
+                  </ul>
+                </div>
+
+              </div>
+            </div>
+          </section>
+
+
+          <!-- ================= CANADA ================= -->
+          <section class="cv-region">
+            <h2 class="cv-region-title">
+              <span class="flag-icon">🇨🇦</span> Canada
+            </h2>
+
+            <div class="cv-group">
+              <h3 class="cv-location-title">Vancouver, BC</h3>
+              <div class="cv-timeline">
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Kalv Consulting</h4>
+                    <span class="cv-date">2011 &ndash; 2012</span>
+                  </div>
+                  <ul>
+                    <li><strong>DayDiary (2011):</strong> Built digital diary feed for family photos, notes, and videos.</li>
+                    <li><strong>RSS Hero (2011):</strong> Indexed millions of RSS feeds with social sharing following Google Reader's shutdown.</li>
+                    <li><strong>Redhand (2011):</strong> Security camera software for tablets using motion detection and Rails infrastructure.</li>
+                    <li><strong>FamSnaps (2012):</strong> Photo and video hosting platform built following MobileMe shutdown.</li>
+                  </ul>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Caliper</h4>
+                    <span class="cv-date">2011 &ndash; 2012</span>
+                  </div>
+                  <p>Early JS error collection and performance monitoring platform for BackboneJS apps. Partnered with early adopters (RDIO, NewRelic) and pitched to Sand Hill Road VCs (a16z, Bessemer).</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Brewhouse</h4>
+                    <span class="cv-role">Founder</span>
+                    <span class="cv-date">2012 &ndash; 2018</span>
+                  </div>
+                  <p>Founded premier Canadian Ruby agency working with clients like Clio, Loft47, CommandWear, and Mobify.</p>
+                  <ul>
+                    <li><strong>Tantalus Labs:</strong> Real-time messaging platform ("Slack for cannabis farmers").</li>
+                    <li><strong><a href="https://goodbits.io" target="_blank" rel="noopener">Goodbits</a>:</strong> Built and successfully bootstrapped/sold newsletter creation SaaS.</li>
+                    <li><strong>Slack Later:</strong> Queue and schedule reminders for Slack channels.</li>
+                  </ul>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">VanRuby</h4>
+                    <span class="cv-role">Organizer</span>
+                    <span class="cv-date">2012 &ndash; 2018</span>
+                  </div>
+                  <p>Founded and hosted monthly Ruby meetup growing to 80–100 active developer attendees.</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Holopod</h4>
+                    <span class="cv-role">Creator</span>
+                    <span class="cv-date">2018</span>
+                  </div>
+                  <p>Designed <a href="http://holopod.com" target="_blank" rel="noopener">Holopod</a> &mdash; macOS app utilizing facial recognition ML to automate Slack status updates for remote teams (used by Telus, Netflix; now part of Mozilla family).</p>
+                </div>
+
+                <div class="cv-item">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Vision Critical</h4>
+                    <span class="cv-date">2019</span>
+                  </div>
+                  <p>Formed <a href="https://www.alida.com" target="_blank" rel="noopener">VC Labs</a> to innovate and build 3 new revenue-generating SaaS products.</p>
+                </div>
+
+                <div class="cv-item highlighted">
+                  <div class="cv-item-header">
+                    <h4 class="cv-item-title">Shopify</h4>
+                    <span class="cv-role">Front End Engineering Lead</span>
+                    <span class="cv-date">2020 &ndash; 2022</span>
+                  </div>
+                  <ul>
+                    <li>Formed and led the Front End Developer community across 2,000+ engineers.</li>
+                    <li>Led React development and completed the migration of the core Shopify stack to React & TypeScript.</li>
+                    <li>Co-led strategy for <a href="https://polaris.shopify.com" target="_blank" rel="noopener">Polaris Design System</a>.</li>
+                    <li>Uncovered large performance sink of all requests to the stack. Saving 300ms off all network requests.</li>
+                    <li>Unified Shopify Mobile development strategy under React Native.</li>
+                  </ul>
+                </div>
+
+              </div>
+            </div>
+          </section>
+
+
+          <!-- ================= TALKS & PAPERS ================= -->
+          <section class="cv-region">
+            <h2 class="cv-region-title">Speaking & Publications</h2>
+
+            <div class="cv-grid">
+              <div class="cv-card">
+                <h3>Keynote Talks</h3>
+                <ul class="cv-compact-list">
+                  <li><strong>1997:</strong> Future of Digital Britain (Tomorrow's World)</li>
+                  <li><strong>2008:</strong> Barcamp London & London Twitter Hack Weekend</li>
+                  <li><strong>2009:</strong> <a href="http://rubymanor.org" target="_blank" rel="noopener">RubyManor Conference 2</a></li>
+                  <li><strong>2010:</strong> LRUG &mdash; <a href="https://lrug.org/meetings/2010/november/" target="_blank" rel="noopener">Websockets in Modern Realtime HTTP</a></li>
+                </ul>
+              </div>
+
+              <div class="cv-card">
+                <h3>Microsoft & Industry Talks</h3>
+                <ul class="cv-compact-list">
+                  <li><strong>2012:</strong> Make Web Not War (Realtime Web Infrastructure)</li>
+                  <li><strong>2017:</strong> Future of Conversational AI Systems</li>
+                  <li><strong>2018:</strong> VanRuby &mdash; <a href="https://www.youtube.com/watch?v=v2uaY9qTSsI" target="_blank" rel="noopener">Deploying ActionCable</a></li>
+                  <li><strong>Podcast:</strong> Hack the Entrepreneur &mdash; <a href="https://hacktheentrepreneur.com/podcast/kalvir-sandhu/" target="_blank" rel="noopener">Breaking out of your Comfort Zone</a></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="cv-paper-box">
+              <h3>Published Paper</h3>
+              <p><a href="https://www.researchgate.net/publication/2552307_3G_-_3W_What_Where_When" target="_blank" rel="noopener">3G - 3W, What? Where? When?</a></p>
+            </div>
+          </section>
+    </div>
+    <p class="fine">&copy; 2026 Kalvir Sandhu. All rights reserved.</p>
+  </div></section>
+
+  <section id="travels" hidden aria-label="Travels"><div class="wrap">
+    <h1>Where my feet have touched the land</h1>
+    <p class="sub">I love traveling and learning. Backpacking around the world with friends and family has shaped how I view history, culture, and architecture.</p>
+    <a class="btn" href="https://www.google.com/maps/d/edit?mid=1x7X0lbfzk-7BceziW3QJZ2muAzlcZYU&amp;usp=sharing" target="_blank" rel="noopener noreferrer">Explore the interactive map</a>
+    <div class="photo"><img src="/img/posts/me.avif" alt="Kalvir traveling" onerror="this.parentNode.remove()" /></div>
+    <section class="travel-grid">
+          <!-- Taman Negara -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇲🇾 Malaysia</span>
+              <h2 class="travel-card-title">
+                <a href="https://en.wikipedia.org/wiki/Taman_Negara" target="_blank" rel="noopener">Taman Negara</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              Trekking through one of the oldest rainforests in the world. Memorable moments include getting a leech on my foot deep in the jungle and waking up in the dead of night to find an entire swarm of black bugs guarding the outhouse. A night I'll never forget.
+            </p>
+          </article>
+
+          <!-- Ayutthaya -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇹🇭 Thailand</span>
+              <h2 class="travel-card-title">
+                <a href="https://en.wikipedia.org/wiki/Ayutthaya_Kingdom" target="_blank" rel="noopener">Ayutthaya Kingdom</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              Bypassed the typical full-moon party beaches to explore Thailand’s ancient roots. Walking through the magnificent temples and ruins of Ayutthaya leaves you in genuine awe of the engineering and history from centuries past.
+            </p>
+          </article>
+
+          <!-- Batu Caves -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇲🇾 Malaysia</span>
+              <h2 class="travel-card-title">
+                <a href="https://en.wikipedia.org/wiki/Batu_Caves" target="_blank" rel="noopener">Batu Caves</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              A 400-million-year-old limestone hill turned sacred shrine. I vividly remember powering through the steep climb up the colorful steps under the intense tropical heat, pausing constantly for water before reaching the temple inside.
+            </p>
+          </article>
+
+          <!-- Cameron Highlands -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇲🇾 Malaysia</span>
+              <h2 class="travel-card-title">
+                <a href="https://bohtea.com/visit-our-tea-gardens/" target="_blank" rel="noopener">Cameron Highlands Tea Gardens</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              Lush, rolling tea plantations as far as the eye can see. While visiting, I dropped by a local Sikh temple and shared Langar with the priest—a beautiful reminder that their doors are always open to everyone.
+            </p>
+          </article>
+
+          <!-- Ponte Vecchio -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇮🇹 Italy</span>
+              <h2 class="travel-card-title">
+                <a href="https://en.wikipedia.org/wiki/Ponte_Vecchio" target="_blank" rel="noopener">Ponte Vecchio, Florence</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              A historic bridge that has survived fires and reconstructions across centuries. Late one night while wandering through Florence, I sat by the bridge sharing conversations with local travelers about the surrounding Italian architecture.
+            </p>
+          </article>
+
+          <!-- Copenhagen -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇩🇰 Denmark</span>
+              <h2 class="travel-card-title">
+                <a href="https://www.visitcopenhagen.com/biking" target="_blank" rel="noopener">Copenhagen Canals</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              The best way to see the city is simply getting lost on a bicycle. Navigating the waterfronts, passing vibrant harbor boats, and taking in the coastal color palette made for an unforgettable ride.
+            </p>
+          </article>
+
+          <!-- Amphitheatre of El Jem -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇹🇳 Tunisia</span>
+              <h2 class="travel-card-title">
+                <a href="https://en.wikipedia.org/wiki/Amphitheatre_of_El_Jem" target="_blank" rel="noopener">Amphitheatre of El Jem</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              At first glance, it feels like a classic Roman gladiatorial arena, but exploring the intricate layout of rooms and vaulted roofing makes it feel like an ancient center of learning or library.
+            </p>
+          </article>
+
+          <!-- Japan - Himeji Castle -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇯🇵 Japan</span>
+              <h2 class="travel-card-title">
+                <a href="https://en.wikipedia.org/wiki/Himeji_Castle" target="_blank" rel="noopener">Himeji Castle</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              An extraordinary fortress surrounded by tranquil Zen gardens. I was fascinated by the meticulous tree care methods—scaffolds of wooden props delicately supporting ancient branches to preserve their natural grace.
+            </p>
+          </article>
+
+          <!-- Japan - Mount Koya -->
+          <article class="travel-card">
+            <div class="travel-card-header">
+              <span class="travel-location">🇯🇵 Japan</span>
+              <h2 class="travel-card-title">
+                <a href="https://www.japan-guide.com/e/e4900.html" target="_blank" rel="noopener">Mount Koya (Koyasan)</a>
+              </h2>
+            </div>
+            <p class="travel-card-body">
+              Rode a cable car high up into the freezing mountain air. I was fortunate to be welcomed by Buddhist monks to participate in their morning rituals and training—a powerful lesson in meditation, discipline, and mind-body connection.
+            </p>
+          </article>
+    </section>
+    <p class="fine">&copy; 2026 Kalvir Sandhu. All rights reserved.</p>
+  </div></section>
+</main>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const pathX = z => Math.sin(z * .012) * 14 + Math.sin(z * .031) * 4;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let paused = reduce, view = 'home';
+
+/* ---------- routing: #home, #cv, #travels ---------- */
+function go(v) {
+  view = (v === 'cv' || v === 'travels') ? v : 'home';
+  document.body.classList.toggle('open', view !== 'home');
+  $('#cv').hidden = view !== 'cv';
+  $('#travels').hidden = view !== 'travels';
+  document.querySelectorAll('[data-v]').forEach(a => a.dataset.v === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const p = $('#panel'); p.scrollTop = 0; p.inert = view === 'home';
+  if (view !== 'home') p.focus({ preventScroll: true });
+}
+addEventListener('hashchange', () => go(location.hash.slice(1)));
+addEventListener('keydown', e => { if (e.key === 'Escape' && view !== 'home') location.hash = 'home'; });
+go(location.hash.slice(1));
+
+/* ---------- walk toggle ---------- */
+const walk = $('#walk');
+const syncWalk = () => { walk.textContent = paused ? 'Keep walking' : 'Pause walk'; walk.setAttribute('aria-pressed', paused); };
+walk.onclick = () => { paused = !paused; syncWalk(); };
+syncWalk();
+
+/* ---------- read aloud ---------- */
+const read = $('#read');
+read.onclick = () => {
+  if (!('speechSynthesis' in window)) { read.textContent = 'Speech unavailable'; return; }
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); read.textContent = 'Read aloud'; return; }
+  const u = new SpeechSynthesisUtterance('Kalvir Sandhu. Technology Leader, Software Architect, Entrepreneur. ' + $('#post-content').innerText);
+  u.onend = u.onerror = () => read.textContent = 'Read aloud';
+  read.textContent = 'Stop reading'; speechSynthesis.speak(u);
+};
+
+/* ---------- the forest ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: $('#forest'), antialias: true }); } catch (e) { return; }
+const FOGC = new THREE.Color(0xb3c4aa), DENS = .014;
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOGC, DENS);
+const cam = new THREE.PerspectiveCamera(62, 1, .1, 600);
+scene.add(new THREE.HemisphereLight(0xdfe9d0, 0x1a2a18, 1.05));
+const sun = new THREE.DirectionalLight(0xffd9a0, .9); sun.position.set(-20, 18, -60); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xb8d0c0, .45); fill.position.set(15, 20, 40); scene.add(fill);
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color(0x1f4a47) }, hor: { value: FOGC } },
+  vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 top,hor;varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(hor,top,smoothstep(.02,.55,h));float s=max(dot(n,normalize(vec3(-.25,.1,-1.))),0.);c+=vec3(1.,.78,.45)*(pow(s,18.)*.45+pow(s,300.)*.9);gl_FragColor=vec4(c,1.);}'
+}));
+sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShaderMaterial({
+  uniforms: { uFog: { value: FOGC }, uD: { value: DENS } },
+  vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+  fragmentShader: `uniform vec3 uFog;uniform float uD;varying vec3 w;
+float h(vec2 p){p=mod(p,128.);return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){vec2 p=w.xz;float px=sin(p.y*.012)*14.+sin(p.y*.031)*4.;
+float a=n(p*.3),b=n(p*1.6);
+vec3 c=mix(vec3(.06,.12,.07),vec3(.16,.25,.11),a);
+c=mix(c,mix(vec3(.2,.12,.06),vec3(.34,.22,.1),b),smoothstep(.5,.8,a*.5+b*.5)*.7);
+float m=1.-smoothstep(1.4,3.,abs(p.x-px)+(b-.5)*1.4);
+c=mix(c,mix(vec3(.3,.24,.15),vec3(.45,.36,.23),b),m);
+c+=step(.94,h(floor(p*5.)))*vec3(.18,.12,.03);
+float f=1.-exp(-pow(uD*length(w-cameraPosition),2.));
+gl_FragColor=vec4(mix(c,uFog,f),1.);}`
+}));
+ground.rotation.x = -Math.PI / 2; ground.frustumCulled = false; scene.add(ground);
+
+/* instanced vegetation, recycled as you walk so the forest never ends */
+const lam = new THREE.MeshLambertMaterial({ flatShading: true });
+const tm = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const gc = new THREE.Color(), cBirch = new THREE.Color(0xd9d4c4), cBark = new THREE.Color(0x3d2c1e);
+const mk = (g, n) => { const m = new THREE.InstancedMesh(g, lam, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, gc.set(0xffffff)); scene.add(m); return m; };
+const put = (m, i, x, y, z, sx, sy, sz, yaw, c) => { q.setFromAxisAngle(UP, yaw); m.setMatrixAt(i, tm.compose(p3.set(x, y, z), q, s3.set(sx, sy, sz))); m.setColorAt(i, c); };
+const cyl = new THREE.CylinderGeometry(.6, 1, 1, 6).translate(0, .5, 0);
+const cone = new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0);
+const blob = new THREE.IcosahedronGeometry(1, 0), rockG = new THREE.DodecahedronGeometry(1, 0);
+const side = () => Math.random() < .5 ? -1 : 1;
+const spot = (z, near, far, k) => pathX(z) + side() * (near + Math.pow(Math.random(), k) * far);
+const TIERS = [[.2, .5, 1], [.4, .42, .78], [.6, .4, .55]];
+
+const pineM = [cyl, cone, cone, cone].map(g => mk(g, 720));
+function pine(i, z) {
+  const x = spot(z, 3.8, 62, 1.5), H = rnd(7, 17), R = H * rnd(.17, .23), yaw = rnd(0, 6.28);
+  put(pineM[0], i, x, 0, z, H * .03, H * .4, H * .03, yaw, cBark);
+  gc.setHSL(rnd(.33, .4), rnd(.35, .55), rnd(.12, .22));
+  TIERS.forEach(([y, h, r], k) => put(pineM[k + 1], i, x, y * H, z, R * r, h * H, R * r, yaw, gc));
+}
+const brdM = [cyl, blob, blob, blob].map(g => mk(g, 240));
+function brd(i, z) {
+  const x = spot(z, 4, 60, 1.5), H = rnd(6, 11), yaw = rnd(0, 6.28), f = side();
+  put(brdM[0], i, x, 0, z, H * .022, H * .62, H * .022, yaw, Math.random() < .45 ? cBirch : cBark);
+  Math.random() < .22 ? gc.setHSL(rnd(.06, .11), .65, rnd(.3, .42)) : gc.setHSL(rnd(.22, .3), .45, rnd(.2, .3));
+  [[0, .72, 0, .27], [.12 * f, .62, .05, .2], [-.1 * f, .8, -.06, .2]].forEach(([ox, oy, oz, r], k) => put(brdM[k + 1], i, x + ox * H, oy * H, z + oz * H, r * H, r * H * .85, r * H, yaw, gc));
+}
+const bushM = [mk(blob, 420)];
+function bush(i, z) { const s = rnd(.5, 1.3); gc.setHSL(rnd(.22, .33), .4, rnd(.1, .2)); put(bushM[0], i, spot(z, 1.8, 45, 1.3), s * .35, z, s * 1.3, s * .7, s * 1.3, rnd(0, 6.28), gc); }
+const rockM = [mk(rockG, 140)];
+function rock(i, z) { const s = rnd(.25, 1); gc.setHSL(.1, .05, rnd(.22, .4)); put(rockM[0], i, spot(z, 1.8, 30, 1.2), s * .2, z, s, s * .6, s, rnd(0, 6.28), gc); }
+
+const L = 190, BEHIND = 15;
+const pools = [[720, pine, pineM], [240, brd, brdM], [420, bush, bushM], [140, rock, rockM]].map(([n, fn, meshes]) => {
+  const zs = new Float64Array(n);
+  for (let i = 0; i < n; i++) { zs[i] = BEHIND - Math.random() * L; fn(i, zs[i]); }
+  meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+  return { n, fn, meshes, zs };
+});
+
+/* fireflies */
+const FN = 150, fp = new Float32Array(FN * 3), fph = new Float32Array(FN);
+const fly = (i, z) => { fp[i * 3] = pathX(z) + rnd(-22, 22); fp[i * 3 + 1] = rnd(.4, 6); fp[i * 3 + 2] = z; fph[i] = rnd(.4, 1.4); };
+for (let i = 0; i < FN; i++) fly(i, -rnd(0, 60));
+const fg = new THREE.BufferGeometry();
+const fpa = new THREE.BufferAttribute(fp, 3); fpa.setUsage(THREE.DynamicDrawUsage);
+fg.setAttribute('position', fpa); fg.setAttribute('ph', new THREE.BufferAttribute(fph, 1));
+const fmat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { t: { value: 0 }, sc: { value: 600 } },
+  vertexShader: 'attribute float ph;uniform float t,sc;varying float a;void main(){vec4 mv=modelViewMatrix*vec4(position+vec3(sin(t*ph+position.z)*.6,sin(t*ph*1.3+position.x)*.4,0.),1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=clamp(sc*.35/d,1.,24.);a=(.35+.65*sin(t*ph*2.+position.x*3.))*exp(-pow(d*.022,2.));}',
+  fragmentShader: 'varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(1.,.76,.38,1.)*a*smoothstep(1.,0.,r);}'
+});
+const flies = new THREE.Points(fg, fmat); flies.frustumCulled = false; scene.add(flies);
+
+/* camera rig */
+let W = 1, H = 1, vx = 0, mx = 0, my = 0, sx = 0, sy = 0, travel = 0, speed = 0, phase = 0, last = performance.now();
+addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; });
+function resize() {
+  W = innerWidth; H = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H, false);
+  cam.aspect = W / H; fmat.uniforms.sc.value = renderer.domElement.height / (2 * Math.tan(31 * Math.PI / 180));
+}
+addEventListener('resize', resize); resize();
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, .05); last = now;
+  speed += ((paused ? 0 : view === 'home' ? 5.5 : 3.4) - speed) * Math.min(1, dt * 2);
+  travel += speed * dt; phase += speed * dt * 1.15;
+  const z = -travel, bob = reduce ? 0 : Math.sin(phase * 2.2) * .04 * Math.min(1, speed / 3);
+  sx += (mx - sx) * Math.min(1, dt * 3); sy += (my - sy) * Math.min(1, dt * 3);
+  cam.position.set(pathX(z) + Math.sin(phase * 1.1) * (reduce ? 0 : .05), 1.7 + bob, z);
+  cam.lookAt(pathX(z - 14) + sx * 4, 1.9 - sy * 1.2, z - 14);
+  const off = (view !== 'home' && W >= 960) ? Math.min(800, W * .58) / 2 : 0;
+  vx += (off - vx) * Math.min(1, dt * 4);
+  vx > .5 ? cam.setViewOffset(W, H, vx, 0, W, H) : cam.clearViewOffset();
+  sky.position.copy(cam.position); ground.position.set(cam.position.x, 0, z);
+  pools.forEach(({ n, fn, meshes, zs }) => {
+    let dirty = false;
+    for (let i = 0; i < n; i++) if (zs[i] > z + BEHIND) { zs[i] -= L; fn(i, zs[i]); dirty = true; }
+    if (dirty) meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+  });
+  for (let i = 0; i < FN; i++) if (fp[i * 3 + 2] > z + 6) fly(i, fp[i * 3 + 2] - 66);
+  fpa.needsUpdate = true; fg.attributes.ph.needsUpdate = true;
+  fmat.uniforms.t.value = now / 1000;
+  renderer.render(scene, cam);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
