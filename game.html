@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -701,7 +702,8 @@ const fPos = new THREE.Vector3(), fLook = new THREE.Vector3(), sPos = new THREE.
 const wp = (x, y, z) => house.localToWorld(new THREE.Vector3(x, y, z));
 const DD = z => .168 * Math.cos(z * .012) + .124 * Math.cos(z * .031);
 const SA = 7, SB = 17, SC = 4.5, BL = 2.2, TH = 4 * Math.PI, R = 1.3, CTR = [0, 1.5, -1.85];
-let hs = 'off', ht = 0, nextAt = 180, hz = 0, hx = 0, c1, c2, c3, c4;
+const GAP = 10; // seconds of walking before the house appears
+let hs = 'off', ht = 0, idle = 0, hz = 0, hx = 0, c1, c2, c3, c4;
 function spawn(z) {
   let best = 1e9, bz = z - 95;
   for (let c = z - 90; c > z - 110; c--) { let m = 0; for (let k = -2; k <= 16; k += 3) m = Math.max(m, Math.abs(DD(c + k))); if (m < best) { best = m; bz = c; } }
@@ -711,7 +713,7 @@ function spawn(z) {
   hs = 'approach';
 }
 function houseStep(dt, t) {
-  if (hs === 'off') { if (house.visible && fPos.z < hz - 30) { house.visible = false; warm.intensity = scr.intensity = 0; } else if (!house.visible && travel >= nextAt) spawn(fPos.z); return; }
+  if (hs === 'off') { if (house.visible && fPos.z < hz - 30) { house.visible = false; warm.intensity = scr.intensity = 0; } else if (!house.visible && (idle += dt) >= GAP) { idle = 0; spawn(fPos.z); } return; }
   if (hs === 'approach') {
     const d = fPos.distanceTo(doorW);
     door.rotation.y = (1 - sm(9, 24, d)) * 1.75;
@@ -745,7 +747,7 @@ function houseStep(dt, t) {
   if (hs === 'blend') {
     ht += dt; const m = sm(0, BL, ht);
     fPos.addScaledVector(dP, 1 - m); fLook.addScaledVector(dL, 1 - m);
-    if (ht >= BL) { hs = 'off'; nextAt = travel + 260; }
+    if (ht >= BL) { hs = 'off'; idle = 0; }
   }
 }
 
