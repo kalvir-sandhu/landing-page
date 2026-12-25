@@ -611,7 +611,8 @@ const cyl = new THREE.CylinderGeometry(.6, 1, 1, 6).translate(0, .5, 0);
 const cone = new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0);
 const blob = new THREE.IcosahedronGeometry(1, 0), rockG = new THREE.DodecahedronGeometry(1, 0);
 const side = () => Math.random() < .5 ? -1 : 1;
-const spot = (z, near, far, k) => pathX(z) + side() * (near + Math.pow(Math.random(), k) * far);
+let lastX = 0;
+const spot = (z, near, far, k) => (lastX = pathX(z) + side() * (near + Math.pow(Math.random(), k) * far));
 const TIERS = [[.2, .5, 1], [.4, .42, .78], [.6, .4, .55]];
 
 const pineM = [cyl, cone, cone, cone].map(g => mk(g, 720));
@@ -635,11 +636,119 @@ function rock(i, z) { const s = rnd(.25, 1); gc.setHSL(.1, .05, rnd(.22, .4)); p
 
 const L = 190, BEHIND = 15;
 const pools = [[720, pine, pineM], [240, brd, brdM], [420, bush, bushM], [140, rock, rockM]].map(([n, fn, meshes]) => {
-  const zs = new Float64Array(n);
-  for (let i = 0; i < n; i++) { zs[i] = BEHIND - Math.random() * L; fn(i, zs[i]); }
+  const zs = new Float64Array(n), xs = new Float64Array(n);
+  for (let i = 0; i < n; i++) { zs[i] = BEHIND - Math.random() * L; fn(i, zs[i]); xs[i] = lastX; }
   meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
-  return { n, fn, meshes, zs };
+  return { n, fn, meshes, zs, xs };
 });
+
+/* ---------- the house: appears after a while, camera walks through it, exits by the window ---------- */
+const mats = {};
+const mt = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+const house = new THREE.Group(); house.visible = false; scene.add(house);
+const bx = (w, h, d, c, x, y, z, par = house) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt(c)); m.position.set(x, y, z); par.add(m); return m; };
+const wall = (x0, x1, y0, y1, z0, z1, c = 0x8a6a4a) => bx(x1 - x0, y1 - y0, z1 - z0, c, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+wall(-4.1, -3.9, 0, 3.2, -3.6, 3.6); wall(3.9, 4.1, 0, 3.2, -3.6, 3.6);
+wall(-4.1, -.6, 0, 3.2, 3.4, 3.6); wall(.6, 4.1, 0, 3.2, 3.4, 3.6); wall(-.6, .6, 2.2, 3.2, 3.4, 3.6);
+wall(-4.1, -.8, 0, 3.2, -3.6, -3.4); wall(.8, 4.1, 0, 3.2, -3.6, -3.4); wall(-.8, .8, 0, 1, -3.6, -3.4); wall(-.8, .8, 2.3, 3.2, -3.6, -3.4);
+wall(-3.9, -.6, 0, 3.2, 1.1, 1.25, 0xb59a78); wall(.6, 3.9, 0, 3.2, 1.1, 1.25, 0xb59a78); wall(-.6, .6, 2.2, 3.2, 1.1, 1.25, 0xb59a78);
+bx(8.2, .1, 7.2, 0x5a3d28, 0, 0, 0); bx(8.4, .12, 7.4, 0xc9b48f, 0, 3.26, 0); bx(2.2, .12, 1.2, 0x8d8d86, 0, .03, 4.1);
+const gable = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-4.1, 0), new THREE.Vector2(4.1, 0), new THREE.Vector2(0, 1.75)]));
+[3.6, -3.6].forEach(z => { const m = new THREE.Mesh(gable, new THREE.MeshLambertMaterial({ color: 0x7a5a3c, side: THREE.DoubleSide })); m.position.set(0, 3.2, z); house.add(m); });
+[-1, 1].forEach(s => { bx(4.9, .18, 8.4, 0x4a2e22, s * 2.1, 3.98, 0).rotation.z = -s * .38; });
+bx(.3, .12, 8.5, 0x3a2418, 0, 4.95, 0);
+const door = new THREE.Group(); door.position.set(-.6, 0, 3.5); house.add(door);
+bx(1.2, 2.15, .06, 0x5d3a22, .6, 1.08, 0, door); bx(.08, .08, .1, 0xd9b24a, 1, 1.05, .06, door);
+[[1.76, .07, .16, 0, 2.3], [1.76, .07, .16, 0, 1], [.07, 1.37, .16, -.84, 1.65], [.07, 1.37, .16, .84, 1.65]].forEach(([w, h, d, x, y]) => bx(w, h, d, 0xe9e2d0, x, y, -3.5));
+[-1, 1].forEach(s => bx(.5, 1.5, .05, 0x3f6d6a, s * 1.05, 1.65, -3.38));
+// bedroom
+bx(1.6, .35, 2.1, 0x6b4a30, -2.5, .2, -2.3); bx(1.5, .2, 2, 0xece6d6, -2.5, .47, -2.3); bx(1.52, .1, 1.2, 0x3f6d6a, -2.5, .6, -1.95);
+bx(.6, .12, .35, 0xffffff, -2.5, .62, -3.1); bx(1.7, .8, .08, 0x6b4a30, -2.5, .6, -3.33); bx(2.2, .02, 2.2, 0x8c4a3a, 0, .06, -1.85);
+bx(.45, .5, .4, 0x6b4a30, -1.4, .27, -3.15); new THREE.Mesh(); bx(1, .02, 1.8, 0x2e4a44, 0, .06, 2.3);
+const lamp = bx(.12, .28, .12, 0xffe2a0, -1.4, .65, -3.15); lamp.material = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+// desk + monitor
+bx(.9, .06, 2, 0x7a5230, 3.45, .75, -1.6); bx(.9, .72, .05, 0x6b4a30, 3.45, .36, -.65); bx(.9, .72, .05, 0x6b4a30, 3.45, .36, -2.55);
+bx(.08, .2, .12, 0x222222, 3.7, .88, -1.6); bx(.05, .4, .7, 0x15181c, 3.65, 1.15, -1.6); bx(.2, .02, .5, 0x2a2d33, 3.15, .79, -1.6); bx(.07, .03, .1, 0x2a2d33, 3.15, .79, -1.15);
+const cvs = document.createElement('canvas'); cvs.width = 128; cvs.height = 68;
+const cx = cvs.getContext('2d'), tex = new THREE.CanvasTexture(cvs);
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(.64, .34), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+screen.position.set(3.619, 1.15, -1.6); screen.rotation.y = -Math.PI / 2; house.add(screen);
+function drawScreen(t) {
+  cx.fillStyle = '#0d1b26'; cx.fillRect(0, 0, 128, 68); const off = Math.floor(t * 4) % 8;
+  for (let i = 0; i < 9; i++) { cx.fillStyle = ['#7fd1ff', '#f0b765', '#9be08c', '#d6a3ff'][(i + off) % 4]; cx.fillRect(8 + (i % 3) * 8, 6 + i * 6, 20 + ((i * 37 + off * 11) % 70), 3); }
+  tex.needsUpdate = true;
+}
+// the man at the desk (faces +x, towards the screen)
+const man = new THREE.Group(); man.position.set(2.55, 0, -1.6); house.add(man);
+bx(.5, .06, .5, 0x23272e, 0, .45, 0, man); bx(.06, .55, .5, 0x23272e, -.27, .75, 0, man); bx(.06, .4, .06, 0x23272e, 0, .22, 0, man);
+const torso = bx(.26, .55, .42, 0xb4533f, 0, .86, 0, man); torso.rotation.z = -.1;
+const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), mt(0xd9a77e)); head.position.set(.05, 1.27, 0); man.add(head);
+const hair = new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), mt(0x2a1d14)); hair.position.set(-.01, .04, 0); hair.scale.set(1, .7, 1); head.add(hair);
+[-1, 1].forEach(s => { bx(.45, .14, .16, 0x2f3a4a, .2, .55, s * .11, man); bx(.14, .45, .15, 0x2f3a4a, .42, .28, s * .11, man); bx(.22, .07, .16, 0x1b1b1b, .5, .04, s * .11, man); });
+const arms = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(.02, 1.05, s * .24); p.rotation.y = s * .17; man.add(p); bx(.72, .09, .09, 0xb4533f, .36, 0, 0, p); return p; });
+let lastDraw = -1;
+function animHouse(t) {
+  arms.forEach((a, k) => a.rotation.z = -.28 + Math.sin(t * 13 + k * 2) * .035);
+  head.position.y = 1.27 + Math.sin(t * 1.3) * .012; torso.rotation.z = -.1 + Math.sin(t * .9) * .02;
+  if (t - lastDraw > .22) { lastDraw = t; drawScreen(t); }
+}
+const warm = new THREE.PointLight(0xffc88a, 0, 10), scr = new THREE.PointLight(0x8fc4ff, 0, 4); scene.add(warm, scr);
+
+/* house state machine: off -> approach -> seq (door, bedroom orbit x2, window) -> blend -> off */
+const hide = (meshes, i) => meshes.forEach(m => put(m, i, 0, -50, 0, 0, 0, 0, 0, gc));
+const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const fPos = new THREE.Vector3(), fLook = new THREE.Vector3(), sPos = new THREE.Vector3(), sLook = new THREE.Vector3(), dP = new THREE.Vector3(), dL = new THREE.Vector3(), doorW = new THREE.Vector3(), tl = new THREE.Vector3(), tf = new THREE.Vector3();
+const wp = (x, y, z) => house.localToWorld(new THREE.Vector3(x, y, z));
+const DD = z => .168 * Math.cos(z * .012) + .124 * Math.cos(z * .031);
+const SA = 7, SB = 17, SC = 4.5, BL = 2.2, TH = 4 * Math.PI, R = 1.3, CTR = [0, 1.5, -1.85];
+const GAP = 10; // seconds of walking before the house appears
+let hs = 'off', ht = 0, idle = 0, hz = 0, hx = 0, c1, c2, c3, c4;
+function spawn(z) {
+  let best = 1e9, bz = z - 95;
+  for (let c = z - 90; c > z - 110; c--) { let m = 0; for (let k = -2; k <= 16; k += 3) m = Math.max(m, Math.abs(DD(c + k))); if (m < best) { best = m; bz = c; } }
+  hz = bz; hx = pathX(hz); house.position.set(hx, 0, hz); house.rotation.y = Math.atan(DD(hz)); house.visible = true; house.updateMatrixWorld(true);
+  doorW.copy(wp(0, 1.2, 3.5)); warm.position.copy(wp(0, 2.7, -1.2)); scr.position.copy(wp(3.2, 1.25, -1.6));
+  pools.forEach(({ n, meshes, zs, xs }) => { for (let i = 0; i < n; i++) if ((zs[i] - hz) ** 2 + (xs[i] - hx) ** 2 < 121) hide(meshes, i); meshes.forEach(m => m.instanceMatrix.needsUpdate = true); });
+  hs = 'approach';
+}
+function houseStep(dt, t) {
+  if (hs === 'off') { if (house.visible && fPos.z < hz - 30) { house.visible = false; warm.intensity = scr.intensity = 0; } else if (!house.visible && (idle += dt) >= GAP) { idle = 0; spawn(fPos.z); } return; }
+  if (hs === 'approach') {
+    const d = fPos.distanceTo(doorW);
+    door.rotation.y = (1 - sm(9, 24, d)) * 1.75;
+    const k = 1 - sm(14, 40, d); warm.intensity = .9 * k; scr.intensity = .7 * k;
+    if (d < 28) animHouse(t);
+    if (fPos.z <= hz + 14) {
+      hs = 'seq'; ht = 0;
+      c1 = new THREE.CatmullRomCurve3([fPos.clone(), wp(0, 1.65, 7), wp(0, 1.65, 3.5), wp(0, 1.6, 2.3), wp(0, 1.6, 1.2), wp(0, 1.65, CTR[2] + R)]);
+      c2 = new THREE.CatmullRomCurve3([fLook.clone(), wp(0, 1.8, -1), wp(0, 1.7, -3), wp(0, 1.6, -3), wp(0, 1.5, -2.2), wp(...CTR)]);
+      c3 = new THREE.CatmullRomCurve3([wp(0, 1.65, CTR[2] + R), wp(0, 1.7, -3.5), wp(0, 1.7, -12)]);
+      c4 = new THREE.CatmullRomCurve3([wp(...CTR), wp(0, 1.7, -6), wp(0, 1.8, -24)]);
+    }
+    return;
+  }
+  if (hs === 'seq') {
+    ht += dt; animHouse(t); door.rotation.y = 1.75;
+    if (ht < SA) { const u = ht / SA; c1.getPointAt(1 - (1 - u) * (1 - u), sPos); c2.getPointAt(sm(0, 1, u), sLook); }
+    else if (ht < SA + SB) {
+      const u = (ht - SA) / SB, th = TH * u * u * u * (u * (u * 6 - 15) + 10);
+      house.localToWorld(sPos.set(R * Math.sin(th), 1.65 + .12 * Math.sin(th / 2), CTR[2] + R * Math.cos(th)));
+      const w = sm(2 * Math.PI, 2.5 * Math.PI, th) * (1 - sm(3.5 * Math.PI, 4 * Math.PI, th)) * .8, f = .5 + .5 * Math.cos(th);
+      tf.set(-2.5 + 5 * (1 - f), .7 + .45 * (1 - f), -2.2 + .6 * (1 - f)); // bed -> man
+      tl.set(CTR[0], CTR[1], CTR[2]).lerp(tf, w); house.localToWorld(sLook.copy(tl));
+    } else if (ht < SA + SB + SC) { const u = (ht - SA - SB) / SC; c3.getPointAt(u * u, sPos); c4.getPointAt(sm(0, 1, u), sLook); }
+    else {
+      hs = 'blend'; ht = 0; travel = -sPos.z; speed = 3.8;
+      const zz = -travel; tf.set(pathX(zz), 1.7, zz); dP.copy(sPos).sub(tf); tf.set(pathX(zz - 14), 1.9, zz - 14); dL.copy(sLook).sub(tf);
+      fPos.set(pathX(zz), 1.7, zz); fLook.copy(tf);
+    }
+  }
+  if (hs === 'blend') {
+    ht += dt; const m = sm(0, BL, ht);
+    fPos.addScaledVector(dP, 1 - m); fLook.addScaledVector(dL, 1 - m);
+    if (ht >= BL) { hs = 'off'; idle = 0; }
+  }
+}
 
 /* fireflies */
 const FN = 150, fp = new Float32Array(FN * 3), fph = new Float32Array(FN);
@@ -669,18 +778,25 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, .05); last = now;
   speed += ((paused ? 0 : view === 'home' ? 5.5 : 3.4) - speed) * Math.min(1, dt * 2);
-  travel += speed * dt; phase += speed * dt * 1.15;
-  const z = -travel, bob = reduce ? 0 : Math.sin(phase * 2.2) * .04 * Math.min(1, speed / 3);
+  if (hs !== 'seq') travel += speed * dt;
+  phase += speed * dt * 1.15;
+  const bob = reduce ? 0 : Math.sin(phase * 2.2) * .04 * Math.min(1, speed / 3);
   sx += (mx - sx) * Math.min(1, dt * 3); sy += (my - sy) * Math.min(1, dt * 3);
-  cam.position.set(pathX(z) + Math.sin(phase * 1.1) * (reduce ? 0 : .05), 1.7 + bob, z);
-  cam.lookAt(pathX(z - 14) + sx * 4, 1.9 - sy * 1.2, z - 14);
+  fPos.set(pathX(-travel) + Math.sin(phase * 1.1) * (reduce ? 0 : .05), 1.7 + bob, -travel);
+  fLook.set(pathX(-travel - 14) + sx * 4, 1.9 - sy * 1.2, -travel - 14);
+  houseStep(paused ? 0 : dt, now / 1000);
+  if (hs === 'seq') { cam.position.copy(sPos); cam.lookAt(sLook); } else { cam.position.copy(fPos); cam.lookAt(fLook); }
+  const z = cam.position.z;
   const off = (view !== 'home' && W >= 960) ? Math.min(800, W * .58) / 2 : 0;
   vx += (off - vx) * Math.min(1, dt * 4);
   vx > .5 ? cam.setViewOffset(W, H, vx, 0, W, H) : cam.clearViewOffset();
   sky.position.copy(cam.position); ground.position.set(cam.position.x, 0, z);
-  pools.forEach(({ n, fn, meshes, zs }) => {
+  pools.forEach(({ n, fn, meshes, zs, xs }) => {
     let dirty = false;
-    for (let i = 0; i < n; i++) if (zs[i] > z + BEHIND) { zs[i] -= L; fn(i, zs[i]); dirty = true; }
+    for (let i = 0; i < n; i++) if (zs[i] > z + BEHIND) {
+      zs[i] -= L; fn(i, zs[i]); xs[i] = lastX; dirty = true;
+      if (house.visible && (zs[i] - hz) ** 2 + (xs[i] - hx) ** 2 < 121) hide(meshes, i);
+    }
     if (dirty) meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
   });
   for (let i = 0; i < FN; i++) if (fp[i * 3 + 2] > z + 6) fly(i, fp[i * 3 + 2] - 66);
