@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MONOLITH RUNNER</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05070d;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: none;
+    }
+    #canvas-wrap.ui-active {
+      cursor: default;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .glass-panel {
+      background: rgba(8, 12, 22, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .btn-neon {
+      background: linear-gradient(135deg, var(--accent, #22d3ee) 0%, color-mix(in srgb, var(--accent, #22d3ee) 60%, #ffffff) 100%);
+      color: #050811;
+      box-shadow: 0 0 28px color-mix(in srgb, var(--accent, #22d3ee) 55%, transparent);
+      transition: transform 140ms ease, box-shadow 180ms ease, filter 180ms ease;
+    }
+    .btn-neon:hover {
+      transform: translateY(-1px) scale(1.02);
+      filter: brightness(1.08);
+      box-shadow: 0 0 40px color-mix(in srgb, var(--accent, #22d3ee) 78%, transparent);
+    }
+    .btn-neon:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulseRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    @keyframes calloutPop {
+      0% { opacity: 0; transform: translate(-50%, 8px) scale(0.92); }
+      20% { opacity: 1; transform: translate(-50%, 0px) scale(1.04); }
+      80% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -18px) scale(0.96); }
+    }
+    .callout-anim {
+      animation: calloutPop 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Subtle vignette & chromatic edge feel */
+    #vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 52%, rgba(2, 4, 10, 0.78) 100%);
+      transition: opacity 220ms ease;
+    }
+    #damage-flash {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(244, 63, 94, 0.08) 25%, rgba(244, 63, 94, 0.55) 100%);
+      opacity: 0;
+      transition: opacity 120ms ease-out;
+    }
+    #near-miss-flash {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 55%, var(--accent, rgba(34, 211, 238, 0.28)) 100%);
+      opacity: 0;
+      transition: opacity 140ms ease-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <div id="canvas-wrap" class="ui-active"></div>
+
+  <!-- Screen FX Overlays -->
+  <div id="vignette"></div>
+  <div id="damage-flash"></div>
+  <div id="near-miss-flash"></div>
+
+  <!-- Top HUD -->
+  <header id="hud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-start justify-between gap-3 pointer-events-none">
+    <!-- Left: Score, Best, Sector -->
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+      <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 min-w-[116px]">
+        <div class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">Score</div>
+        <div id="hud-score" class="font-mono-tech text-xl sm:text-2xl font-bold text-white leading-tight">0</div>
+      </div>
+      <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 hidden sm:block">
+        <div class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">Best</div>
+        <div id="hud-best" class="font-mono-tech text-lg font-bold text-slate-200 leading-tight">0</div>
+      </div>
+      <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5">
+        <div class="flex items-center gap-1.5">
+          <span id="sector-dot" class="inline-block w-2 h-2 rounded-full" style="background:#22d3ee; box-shadow:0 0 10px #22d3ee;"></span>
+          <span class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">Sector</span>
+        </div>
+        <div id="hud-sector" class="text-xs sm:text-sm font-bold tracking-wide text-white mt-0.5">OBSIDIAN CYAN</div>
+      </div>
+    </div>
+
+    <!-- Center: Speed & Multiplier -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 hidden md:flex items-center gap-4">
+      <div>
+        <div class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">Velocity</div>
+        <div class="font-mono-tech text-sm font-bold text-white"><span id="hud-speed">1.0</span>x</div>
+      </div>
+      <div class="h-6 w-px bg-white/10"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">Combo</div>
+        <div id="hud-combo" class="font-mono-tech text-sm font-bold" style="color:var(--accent,#22d3ee);">1x</div>
+      </div>
+    </div>
+
+    <!-- Right: Controls -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-audio" title="Toggle Web Audio" class="glass-panel hover:bg-white/10 rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+        <span id="audio-icon">🔊</span>
+        <span class="hidden sm:inline" id="audio-label">SFX</span>
+      </button>
+      <button id="btn-pause" title="Pause (Esc / P)" class="glass-panel hover:bg-white/10 rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+        <span id="pause-icon">⏸</span>
+        <span class="hidden sm:inline" id="pause-label">Pause</span>
+      </button>
+      <button id="btn-restart" title="Restart (R)" class="glass-panel hover:bg-white/10 rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+        <span>↺</span>
+        <span class="hidden sm:inline">Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Dynamic Callouts (Near Miss / Shard / Sector Shift) -->
+  <div id="callout-layer" class="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none"></div>
+
+  <!-- Subtle Bottom Lane Indicator (for mouse/touch awareness) -->
+  <div id="lane-bar-wrap" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-10 w-56 sm:w-72 pointer-events-none opacity-75 transition-opacity duration-300">
+    <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden relative">
+      <div id="lane-cursor" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-1.5 rounded-full" style="left:50%; background:var(--accent,#22d3ee); box-shadow:0 0 12px var(--accent,#22d3ee);"></div>
+    </div>
+    <div class="mt-1.5 flex justify-between text-[10px] uppercase tracking-[0.2em] text-slate-400/80">
+      <span>Mouse / Touch</span>
+      <span id="hud-distance" class="font-mono-tech text-slate-300">0m</span>
+      <span>A/D · ←/→</span>
+    </div>
+  </div>
+
+  <!-- Title / Start Overlay -->
+  <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[3px]">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-7 sm:p-9 text-center relative overflow-hidden">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] uppercase tracking-[0.22em] text-cyan-300 mb-4">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+        Procedural Corridor Runner
+      </div>
+      <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white mb-2">
+        MONOLITH <span style="color:var(--accent,#22d3ee);">RUNNER</span>
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300/90 leading-relaxed mb-6">
+        Sprint through an infinite brutalist-cyber corridor. Weave past telegraphed monoliths, harvest energy shards, and chain razor-close near-misses.
+      </p>
+
+      <div class="grid grid-cols-3 gap-2.5 text-left mb-7">
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Steer</div>
+          <div class="text-xs sm:text-sm font-bold text-white mt-0.5">Mouse / Drag</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Near-Miss</div>
+          <div class="text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">Slow-Mo + XP</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Sectors</div>
+          <div class="text-xs sm:text-sm font-bold text-amber-300 mt-0.5">4 Dynamic</div>
+        </div>
+      </div>
+
+      <div class="relative inline-flex items-center justify-center">
+        <span class="pulse-ring absolute inset-0 rounded-2xl border border-cyan-300/60 pointer-events-none"></span>
+        <button id="btn-start" class="btn-neon relative rounded-2xl px-9 py-4 text-base font-extrabold tracking-wide uppercase cursor-pointer">
+          Click to Run
+        </button>
+      </div>
+
+      <div class="mt-5 text-xs text-slate-400">
+        Fallback keys: <span class="text-slate-200 font-mono-tech">A/D</span> or <span class="text-slate-200 font-mono-tech">←/→</span> · Pause: <span class="text-slate-200 font-mono-tech">P</span> · Reset: <span class="text-slate-200 font-mono-tech">R</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-sm w-full p-7 text-center">
+      <div class="text-[11px] uppercase tracking-[0.24em] text-slate-400 mb-1">Simulation Suspended</div>
+      <h2 class="text-3xl font-black text-white mb-6">PAUSED</h2>
+      <div class="flex flex-col gap-3">
+        <button id="btn-resume" class="btn-neon rounded-2xl py-3.5 text-sm font-extrabold uppercase tracking-wider cursor-pointer">
+          Resume Run
+        </button>
+        <button id="btn-pause-restart" class="rounded-2xl py-3 text-sm font-bold bg-white/10 hover:bg-white/15 border border-white/10 text-white transition cursor-pointer">
+          Restart Corridor
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Summary Card -->
+  <div id="gameover-overlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-7 sm:p-8 text-center">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-300 text-[11px] uppercase tracking-[0.2em] font-semibold mb-3">
+        Impact Detected
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-black text-white mb-1">RUN TERMINATED</h2>
+      <p id="go-new-best" class="text-xs font-bold uppercase tracking-[0.2em] text-amber-300 h-5 mb-4"></p>
+
+      <div class="grid grid-cols-2 gap-3 mb-6 text-left">
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Final Score</div>
+          <div id="go-score" class="font-mono-tech text-2xl font-extrabold text-white mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Best Score</div>
+          <div id="go-best" class="font-mono-tech text-2xl font-extrabold text-cyan-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Distance</div>
+          <div id="go-distance" class="font-mono-tech text-lg font-bold text-slate-200 mt-0.5">0m</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Near-Misses / Shards</div>
+          <div id="go-stats" class="font-mono-tech text-lg font-bold text-slate-200 mt-0.5">0 / 0</div>
+        </div>
+      </div>
+
+      <button id="btn-replay" class="btn-neon w-full rounded-2xl py-4 text-base font-extrabold uppercase tracking-wider cursor-pointer">
+        Instant Replay
+      </button>
+    </div>
+  </div>
+
+  <!-- Three.js ES Module Entry -->
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
+    // Optional postprocessing imports with safe fallback
+    let EffectComposer = null;
+    let RenderPass = null;
+    let UnrealBloomPass = null;
+    let OutputPass = null;
+    let postprocessingAvailable = false;
+
+    try {
+      const [ecMod, rpMod, ubMod, opMod] = await Promise.all([
+        import('https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js'),
+        import('https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/RenderPass.js'),
+        import('https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js'),
+        import('https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/OutputPass.js'),
+      ]);
+      EffectComposer = ecMod.EffectComposer;
+      RenderPass = rpMod.RenderPass;
+      UnrealBloomPass = ubMod.UnrealBloomPass;
+      OutputPass = opMod.OutputPass;
+      postprocessingAvailable = true;
+    } catch (err) {
+      console.warn('Postprocessing fallback active:', err);
+      postprocessingAvailable = false;
+    }
+
+    // =========================================================================
+    // 1. SYNTHESIZED WEB AUDIO ENGINE
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.noiseBuffer = null;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          // Create short white noise buffer for whooshes & impacts
+          const length = this.ctx.sampleRate * 0.4;
+          this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+          const data = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      footstep(phase = 0) {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        // Subtle low thud
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const baseFreq = phase % 2 === 0 ? 92 : 104;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.065);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.075);
+
+        // Crisp micro-click
+        if (this.noiseBuffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1650, now);
+          filter.Q.setValueAtTime(2.5, now);
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.025, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          src.connect(filter).connect(nGain).connect(this.ctx.destination);
+          src.start(now);
+          src.stop(now + 0.035);
+        }
+      }
+      whoosh(intensity = 0.5) {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.noiseBuffer) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(320, now);
+        filter.frequency.exponentialRampToValueAtTime(1800, now + 0.12);
+        filter.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+        filter.Q.setValueAtTime(1.4, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09 * intensity, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        src.connect(filter).connect(gain).connect(this.ctx.destination);
+        src.start(now);
+        src.stop(now + 0.3);
+      }
+      nearMiss(combo = 1) {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        const pitchBoost = Math.min(combo, 8) * 55;
+        [660 + pitchBoost, 990 + pitchBoost].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const t = now + idx * 0.045;
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t + 0.16);
+          gain.gain.setValueAtTime(0.085, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.22);
+        });
+      }
+      shard(combo = 1) {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const root = notes[Math.min(combo - 1, notes.length - 1)] || 523.25;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(root, now);
+        osc.frequency.exponentialRampToValueAtTime(root * 1.5, now + 0.14);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+      sectorShift() {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        [220, 330, 440, 660].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1400, now);
+          const t = now + i * 0.06;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.035, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+          osc.connect(filter).connect(gain).connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.38);
+        });
+      }
+      crash() {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        // Sub drop
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+
+        // Noise crunch
+        if (this.noiseBuffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(2200, now);
+          filter.frequency.exponentialRampToValueAtTime(180, now + 0.38);
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.22, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          src.connect(filter).connect(nGain).connect(this.ctx.destination);
+          src.start(now);
+          src.stop(now + 0.42);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 2. SECTOR COLOR THEMES
+    // =========================================================================
+    const SECTORS = [
+      {
+        name: 'OBSIDIAN CYAN',
+        accent: '#22d3ee',
+        fog: 0x060b14,
+        trim: 0x22d3ee,
+        secondary: 0x0ea5e9,
+        obstacle: 0x38bdf8,
+        shard: 0x67e8f9,
+      },
+      {
+        name: 'SOLAR AMBER',
+        accent: '#fbbf24',
+        fog: 0x120a03,
+        trim: 0xf59e0b,
+        secondary: 0xf97316,
+        obstacle: 0xfbbf24,
+        shard: 0xfef08a,
+      },
+      {
+        name: 'VIOLET FLUX',
+        accent: '#c084fc',
+        fog: 0x0d0618,
+        trim: 0xa855f7,
+        secondary: 0xec4899,
+        obstacle: 0xd946ef,
+        shard: 0xf0abfc,
+      },
+      {
+        name: 'CRIMSON PULSE',
+        accent: '#fb7185',
+        fog: 0x15050a,
+        trim: 0xf43f5e,
+        secondary: 0xe11d48,
+        obstacle: 0xff4d6d,
+        shard: 0xfda4af,
+      },
+    ];
+
+    const SECTOR_DISTANCE = 450; // meters per sector
+
+    // =========================================================================
+    // 3. GAME STATE & DOM REFS
+    // =========================================================================
+    const STORAGE_KEY = 'monolith_runner_best_v1';
+    let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+
+    const state = {
+      mode: 'title', // 'title' | 'playing' | 'paused' | 'gameover'
+      score: 0,
+      distance: 0,
+      combo: 1,
+      comboTimer: 0,
+      nearMisses: 0,
+      shardsCollected: 0,
+      speed: 34,
+      baseSpeed: 34,
+      time: 0,
+      runPhase: 0,
+      lastStepIndex: -1,
+      slowMoTimer: 0,
+      shake: 0,
+      damageFlash: 0,
+      nearMissFlash: 0,
+      pointerTargetX: 0, // normalized [-1, 1]
+      keyDir: 0,
+      playerX: 0,
+      playerVx: 0,
+      playerRoll: 0,
+      sectorIndex: 0,
+      newBest: false,
+    };
+
+    const CORRIDOR_HALF_W = 5.4;
+    const CORRIDOR_HEIGHT = 6.2;
+    const PLAYER_RADIUS = 0.44;
+    const SPAWN_Z = -135;
+    const DESPAWN_Z = 14;
+
+    const dom = {
+      wrap: document.getElementById('canvas-wrap'),
+      hudScore: document.getElementById('hud-score'),
+      hudBest: document.getElementById('hud-best'),
+      hudSector: document.getElementById('hud-sector'),
+      sectorDot: document.getElementById('sector-dot'),
+      hudSpeed: document.getElementById('hud-speed'),
+      hudCombo: document.getElementById('hud-combo'),
+      hudDistance: document.getElementById('hud-distance'),
+      laneCursor: document.getElementById('lane-cursor'),
+      calloutLayer: document.getElementById('callout-layer'),
+      damageFlash: document.getElementById('damage-flash'),
+      nearMissFlash: document.getElementById('near-miss-flash'),
+      startOverlay: document.getElementById('start-overlay'),
+      pauseOverlay: document.getElementById('pause-overlay'),
+      gameoverOverlay: document.getElementById('gameover-overlay'),
+      goScore: document.getElementById('go-score'),
+      goBest: document.getElementById('go-best'),
+      goDistance: document.getElementById('go-distance'),
+      goStats: document.getElementById('go-stats'),
+      goNewBest: document.getElementById('go-new-best'),
+      audioIcon: document.getElementById('audio-icon'),
+      audioLabel: document.getElementById('audio-label'),
+      pauseIcon: document.getElementById('pause-icon'),
+      pauseLabel: document.getElementById('pause-label'),
+    };
+
+    dom.hudBest.textContent = bestScore.toLocaleString();
+
+    const sound = new SoundEngine();
+
+    function spawnCallout(text, color = '#22d3ee') {
+      const el = document.createElement('div');
+      el.className = 'callout-anim font-mono-tech text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em] px-4 py-1.5 rounded-full glass-panel whitespace-nowrap';
+      el.style.color = color;
+      el.style.borderColor = `${color}55`;
+      el.style.boxShadow = `0 0 24px ${color}33`;
+      el.textContent = text;
+      dom.calloutLayer.innerHTML = '';
+      dom.calloutLayer.appendChild(el);
+    }
+
+    function setAccentCSS(hex) {
+      document.documentElement.style.setProperty('--accent', hex);
+      dom.sectorDot.style.background = hex;
+      dom.sectorDot.style.boxShadow = `0 0 12px ${hex}`;
+    }
+
+    // =========================================================================
+    // 4. THREE.JS SCENE, CAMERA, RENDERER & BLOOM
+    // =========================================================================
+    const scene = new THREE.Scene();
+    const initialSector = SECTORS[0];
+    scene.fog = new THREE.FogExp2(initialSector.fog, 0.0115);
+    scene.background = new THREE.Color(initialSector.fog);
+
+    const camera = new THREE.PerspectiveCamera(
+      76,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      220
+    );
+    camera.position.set(0, 1.85, 2.5);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    dom.wrap.appendChild(renderer.domElement);
+
+    let composer = null;
+    let bloomPass = null;
+    if (postprocessingAvailable) {
+      try {
+        composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth, window.innerHeight),
+          0.62, // strength
+          0.55, // radius
+          0.24  // threshold
+        );
+        composer.addPass(bloomPass);
+        const outputPass = new OutputPass();
+        composer.addPass(outputPass);
+      } catch (err) {
+        console.warn('Composer init failed, using direct render:', err);
+        composer = null;
+      }
+    }
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+    scene.add(ambientLight);
+
+    const runnerLight = new THREE.PointLight(initialSector.trim, 4.2, 34, 1.4);
+    runnerLight.position.set(0, 2.2, 1.2);
+    scene.add(runnerLight);
+
+    const deepLight = new THREE.PointLight(initialSector.secondary, 5.5, 90, 1.2);
+    deepLight.position.set(0, 3.0, -55);
+    scene.add(deepLight);
+
+    // =========================================================================
+    // 5. PROCEDURAL GEOMETRIC CORRIDOR (RIBBED OCTAGONAL/BRUTALIST TUNNEL)
+    // =========================================================================
+    const corridorGroup = new THREE.Group();
+    scene.add(corridorGroup);
+
+    const SEGMENT_COUNT = 28;
+    const SEGMENT_LEN = 6.2;
+    const corridorSegments = [];
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0x0b101b,
+      roughness: 0.42,
+      metalness: 0.78,
+    });
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x070b13,
+      roughness: 0.25,
+      metalness: 0.85,
+    });
+    const trimMat = new THREE.MeshBasicMaterial({
+      color: initialSector.trim,
+    });
+    const secondaryTrimMat = new THREE.MeshBasicMaterial({
+      color: initialSector.secondary,
+    });
+
+    // Shared geometries for ribs & chevrons
+    const ribGeo = new THREE.BoxGeometry(0.32, CORRIDOR_HEIGHT, 0.48);
+    const floorStripGeo = new THREE.PlaneGeometry(CORRIDOR_HALF_W * 2, SEGMENT_LEN * 0.96);
+    const railGeo = new THREE.BoxGeometry(0.09, 0.09, SEGMENT_LEN);
+    const chevronGeo = new THREE.BoxGeometry(1.7, 0.05, 0.14);
+
+    for (let i = 0; i < SEGMENT_COUNT; i++) {
+      const seg = new THREE.Group();
+      const zPos = 8 - i * SEGMENT_LEN;
+      seg.position.z = zPos;
+
+      // Floor slab
+      const floor = new THREE.Mesh(floorStripGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      seg.add(floor);
+
+      // Left & Right brutalist walls
+      const wallGeo = new THREE.BoxGeometry(0.4, CORRIDOR_HEIGHT, SEGMENT_LEN);
+      const leftWall = new THREE.Mesh(wallGeo, wallMat);
+      leftWall.position.set(-CORRIDOR_HALF_W - 0.15, CORRIDOR_HEIGHT * 0.5, 0);
+      seg.add(leftWall);
+
+      const rightWall = new THREE.Mesh(wallGeo, wallMat);
+      rightWall.position.set(CORRIDOR_HALF_W + 0.15, CORRIDOR_HEIGHT * 0.5, 0);
+      seg.add(rightWall);
+
+      // Ceiling slab
+      const ceilGeo = new THREE.BoxGeometry(CORRIDOR_HALF_W * 2 + 0.8, 0.4, SEGMENT_LEN);
+      const ceil = new THREE.Mesh(ceilGeo, wallMat);
+      ceil.position.set(0, CORRIDOR_HEIGHT + 0.15, 0);
+      seg.add(ceil);
+
+      // Structural ribs
+      const leftRib = new THREE.Mesh(ribGeo, wallMat);
+      leftRib.position.set(-CORRIDOR_HALF_W + 0.05, CORRIDOR_HEIGHT * 0.5, 0);
+      seg.add(leftRib);
+
+      const rightRib = new THREE.Mesh(ribGeo, wallMat);
+      rightRib.position.set(CORRIDOR_HALF_W - 0.05, CORRIDOR_HEIGHT * 0.5, 0);
+      seg.add(rightRib);
+
+      // Glowing neon trim rails along floor edges & ceiling corners
+      const railOffsets = [
+        [-CORRIDOR_HALF_W + 0.16, 0.08],
+        [CORRIDOR_HALF_W - 0.16, 0.08],
+        [-CORRIDOR_HALF_W + 0.16, CORRIDOR_HEIGHT - 0.14],
+        [CORRIDOR_HALF_W - 0.16, CORRIDOR_HEIGHT - 0.14],
+      ];
+      railOffsets.forEach(([x, y], idx) => {
+        const rail = new THREE.Mesh(railGeo, idx < 2 ? trimMat : secondaryTrimMat);
+        rail.position.set(x, y, 0);
+        seg.add(rail);
+      });
+
+      // Floor chevron speed guides
+      const chevL = new THREE.Mesh(chevronGeo, trimMat);
+      chevL.position.set(-1.35, 0.03, 0);
+      chevL.rotation.y = 0.45;
+      seg.add(chevL);
+
+      const chevR = new THREE.Mesh(chevronGeo, trimMat);
+      chevR.position.set(1.35, 0.03, 0);
+      chevR.rotation.y = -0.45;
+      seg.add(chevR);
+
+      corridorGroup.add(seg);
+      corridorSegments.push(seg);
+    }
+
+    // Speed lines (streak particles around periphery)
+    const SPEED_LINE_COUNT = 120;
+    const speedLinePositions = new Float32Array(SPEED_LINE_COUNT * 6);
+    const speedLineGeo = new THREE.BufferGeometry();
+    speedLineGeo.setAttribute('position', new THREE.BufferAttribute(speedLinePositions, 3));
+    const speedLineMeta = [];
+    for (let i = 0; i < SPEED_LINE_COUNT; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 2.6 + Math.random() * 2.8;
+      const x = Math.cos(angle) * radius;
+      const y = 2.2 + Math.sin(angle) * radius * 0.72;
+      const z = -Math.random() * 95;
+      const len = 2.2 + Math.random() * 4.5;
+      speedLineMeta.push({ x, y, z, len });
+      const idx = i * 6;
+      speedLinePositions[idx] = x;
+      speedLinePositions[idx + 1] = y;
+      speedLinePositions[idx + 2] = z;
+      speedLinePositions[idx + 3] = x;
+      speedLinePositions[idx + 4] = y;
+      speedLinePositions[idx + 5] = z + len;
+    }
+    const speedLineMat = new THREE.LineBasicMaterial({
+      color: initialSector.trim,
+      transparent: true,
+      opacity: 0.35,
+    });
+    const speedLines = new THREE.LineSegments(speedLineGeo, speedLineMat);
+    scene.add(speedLines);
+
+    // =========================================================================
+    // 6. BURST PARTICLES (SHATTER / COLLECT / NEAR-MISS)
+    // =========================================================================
+    const particles = [];
+    const particleGeo = new THREE.OctahedronGeometry(0.14, 0);
+
+    function spawnBurst(pos, colorHex, count = 18, speedScale = 1) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(particleGeo, mat);
+        mesh.position.copy(pos);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        const spd = (3.5 + Math.random() * 11) * speedScale;
+        const vel = new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta) * spd,
+          Math.abs(Math.cos(phi)) * spd * 0.8 + 1.5,
+          (Math.random() - 0.5) * spd * 0.7
+        );
+        scene.add(mesh);
+        particles.push({
+          mesh,
+          vel,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+          rotSpeed: (Math.random() - 0.5) * 14,
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. TELEGRAPHED OBSTACLES & COLLECTIBLE SHARDS
+    // =========================================================================
+    const entities = [];
+    const LANES = [-3.3, -1.65, 0, 1.65, 3.3];
+
+    const obstacleMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      emissive: initialSector.obstacle,
+      emissiveIntensity: 0.85,
+      roughness: 0.2,
+      metalness: 0.85,
+    });
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: initialSector.obstacle,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.55,
+    });
+    const shardMat = new THREE.MeshStandardMaterial({
+      color: initialSector.shard,
+      emissive: initialSector.shard,
+      emissiveIntensity: 1.4,
+      roughness: 0.1,
+      metalness: 0.3,
+    });
+
+    function createTelegraphStrip(x, width, z) {
+      const group = new THREE.Group();
+      group.position.set(x, 0.05, z);
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, 28),
+        new THREE.MeshBasicMaterial({
+          color: initialSector.obstacle,
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+        })
+      );
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.z = -14;
+      group.add(plane);
+
+      const border = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.PlaneGeometry(width, 28)),
+        new THREE.LineBasicMaterial({
+          color: initialSector.obstacle,
+          transparent: true,
+          opacity: 0.42,
+        })
+      );
+      border.rotation.x = -Math.PI / 2;
+      border.position.z = -14;
+      group.add(border);
+      scene.add(group);
+      return group;
+    }
+
+    function spawnEntityRow(zPos) {
+      const difficulty = Math.min(1 + state.distance / 1400, 2.4);
+      const roll = Math.random();
+
+      // Always offer a chance for collectible shards
+      const spawnShardLane = () => {
+        const lane = LANES[Math.floor(Math.random() * LANES.length)];
+        const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), shardMat);
+        mesh.position.set(lane, 1.55, zPos - 6);
+        scene.add(mesh);
+        entities.push({
+          type: 'shard',
+          mesh,
+          telegraph: null,
+          x: lane,
+          y: 1.55,
+          z: zPos - 6,
+          halfW: 0.62,
+          halfH: 0.85,
+          halfZ: 0.62,
+          nearMissed: false,
+          collected: false,
+        });
+      };
+
+      if (roll < 0.28) {
+        // Floating Monolith Wall (wide block leaving 1-2 lanes)
+        const gapIndex = Math.floor(Math.random() * (LANES.length - 1));
+        const blockedLanes = LANES.filter((_, idx) => idx !== gapIndex && idx !== gapIndex + 1);
+        blockedLanes.forEach((laneX) => {
+          const group = new THREE.Group();
+          const w = 1.48;
+          const h = 3.6;
+          const d = 1.3;
+          const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), obstacleMat);
+          const wire = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, h + 0.06, d + 0.06), wireMat);
+          group.add(body, wire);
+          group.position.set(laneX, h * 0.5, zPos);
+          scene.add(group);
+          const telegraph = createTelegraphStrip(laneX, w * 0.92, zPos);
+          entities.push({
+            type: 'monolith',
+            mesh: group,
+            telegraph,
+            x: laneX,
+            y: h * 0.5,
+            z: zPos,
+            halfW: w * 0.5,
+            halfH: h * 0.5,
+            halfZ: d * 0.5,
+            nearMissed: false,
+            passed: false,
+          });
+        });
+        if (Math.random() < 0.75) spawnShardLane();
+      } else if (roll < 0.56) {
+        // Rotating Octahedrons
+        const count = difficulty > 1.5 ? 2 : 1;
+        const chosen = [...LANES].sort(() => Math.random() - 0.5).slice(0, count);
+        chosen.forEach((laneX) => {
+          const group = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.OctahedronGeometry(1.38, 0), obstacleMat);
+          const wire = new THREE.Mesh(new THREE.OctahedronGeometry(1.44, 0), wireMat);
+          group.add(body, wire);
+          group.position.set(laneX, 1.85, zPos);
+          scene.add(group);
+          const telegraph = createTelegraphStrip(laneX, 1.55, zPos);
+          entities.push({
+            type: 'octa',
+            mesh: group,
+            telegraph,
+            x: laneX,
+            y: 1.85,
+            z: zPos,
+            halfW: 1.12,
+            halfH: 1.4,
+            halfZ: 1.05,
+            rotSpeed: (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 1.4),
+            nearMissed: false,
+            passed: false,
+          });
+        });
+        spawnShardLane();
+      } else if (roll < 0.8) {
+        // Spinning Prism Gate (tall rotating pillar/bar)
+        const laneX = LANES[Math.floor(Math.random() * LANES.length)];
+        const group = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 5.8, 6), obstacleMat);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.14, 6, 12), wireMat);
+        group.add(bar, ring);
+        group.position.set(laneX, 2.8, zPos);
+        scene.add(group);
+        const telegraph = createTelegraphStrip(laneX, 1.65, zPos);
+        entities.push({
+          type: 'gate',
+          mesh: group,
+          telegraph,
+          x: laneX,
+          y: 2.2,
+          z: zPos,
+          halfW: 1.15,
+          halfH: 2.2,
+          halfZ: 0.9,
+          rotSpeed: 2.6,
+          nearMissed: false,
+          passed: false,
+        });
+        spawnShardLane();
+      } else {
+        // Sweeping Pendulum
+        const group = new THREE.Group();
+        const pivotY = 4.6;
+        const armLen = 3.2;
+        const bob = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), obstacleMat);
+        bob.position.y = -armLen;
+        const wire = new THREE.Mesh(new THREE.DodecahedronGeometry(1.22, 0), wireMat);
+        wire.position.y = -armLen;
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, armLen, 6), wireMat);
+        shaft.position.y = -armLen * 0.5;
+        group.add(bob, wire, shaft);
+        group.position.set(0, pivotY, zPos);
+        scene.add(group);
+        const telegraph = createTelegraphStrip(0, CORRIDOR_HALF_W * 1.45, zPos);
+        entities.push({
+          type: 'pendulum',
+          mesh: group,
+          telegraph,
+          x: 0,
+          y: 1.6,
+          z: zPos,
+          pivotY,
+          armLen,
+          phase: Math.random() * Math.PI * 2,
+          freq: 2.1 * Math.min(difficulty, 1.6),
+          halfW: 0.95,
+          halfH: 1.1,
+          halfZ: 0.9,
+          nearMissed: false,
+          passed: false,
+        });
+        spawnShardLane();
+      }
+    }
+
+    function clearEntities() {
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const e = entities[i];
+        scene.remove(e.mesh);
+        if (e.telegraph) scene.remove(e.telegraph);
+      }
+      entities.length = 0;
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        scene.remove(particles[i].mesh);
+      }
+      particles.length = 0;
+    }
+
+    // =========================================================================
+    // 8. SECTOR THEME BLENDING
+    // =========================================================================
+    const tmpColorA = new THREE.Color();
+    const tmpColorB = new THREE.Color();
+
+    function updateSectorColors(dt) {
+      const exactSector = state.distance / SECTOR_DISTANCE;
+      const idxA = Math.floor(exactSector) % SECTORS.length;
+      const idxB = (idxA + 1) % SECTORS.length;
+      const frac = Math.min(1, Math.max(0, (exactSector % 1 - 0.72) / 0.28)); // smooth transition near end of sector
+
+      const secA = SECTORS[idxA];
+      const secB = SECTORS[idxB];
+
+      if (idxA !== state.sectorIndex && state.mode === 'playing') {
+        state.sectorIndex = idxA;
+        setAccentCSS(secA.accent);
+        dom.hudSector.textContent = secA.name;
+        spawnCallout(`SECTOR: ${secA.name}`, secA.accent);
+        sound.sectorShift();
+      }
+
+      tmpColorA.setHex(secA.fog);
+      tmpColorB.setHex(secB.fog);
+      scene.fog.color.lerpColors(tmpColorA, tmpColorB, frac);
+      scene.background.copy(scene.fog.color);
+
+      tmpColorA.setHex(secA.trim);
+      tmpColorB.setHex(secB.trim);
+      trimMat.color.lerpColors(tmpColorA, tmpColorB, frac);
+      speedLineMat.color.copy(trimMat.color);
+      runnerLight.color.copy(trimMat.color);
+
+      tmpColorA.setHex(secA.secondary);
+      tmpColorB.setHex(secB.secondary);
+      secondaryTrimMat.color.lerpColors(tmpColorA, tmpColorB, frac);
+      deepLight.color.copy(secondaryTrimMat.color);
+
+      tmpColorA.setHex(secA.obstacle);
+      tmpColorB.setHex(secB.obstacle);
+      obstacleMat.emissive.lerpColors(tmpColorA, tmpColorB, frac);
+      wireMat.color.copy(obstacleMat.emissive);
+
+      tmpColorA.setHex(secA.shard);
+      tmpColorB.setHex(secB.shard);
+      shardMat.color.lerpColors(tmpColorA, tmpColorB, frac);
+      shardMat.emissive.copy(shardMat.color);
+
+      void dt;
+    }
+
+    // =========================================================================
+    // 9. INPUT HANDLING (MOUSE, TOUCH, KEYBOARD)
+    // =========================================================================
+    function updatePointerFromClientX(clientX) {
+      const norm = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      state.pointerTargetX = Math.max(-1, Math.min(1, norm * 1.15));
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (state.mode === 'playing') {
+        updatePointerFromClientX(e.clientX);
+      }
+    }, { passive: true });
+
+    window.addEventListener('pointerdown', (e) => {
+      if (state.mode === 'playing') {
+        updatePointerFromClientX(e.clientX);
+      }
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'a' || e.key === 'ArrowLeft') state.keyDir = -1;
+      if (k === 'd' || e.key === 'ArrowRight') state.keyDir = 1;
+      if (k === 'p' || e.key === 'Escape') {
+        if (state.mode === 'playing') pauseGame();
+        else if (state.mode === 'paused') resumeGame();
+      }
+      if (k === 'r' && (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'gameover')) {
+        startGame();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if ((k === 'a' || e.key === 'ArrowLeft') && state.keyDir < 0) state.keyDir = 0;
+      if ((k === 'd' || e.key === 'ArrowRight') && state.keyDir > 0) state.keyDir = 0;
+    });
+
+    // =========================================================================
+    // 10. GAME LIFECYCLE & UI CONTROLS
+    // =========================================================================
+    function startGame() {
+      sound.unlock();
+      clearEntities();
+
+      state.mode = 'playing';
+      state.score = 0;
+      state.distance = 0;
+      state.combo = 1;
+      state.comboTimer = 0;
+      state.nearMisses = 0;
+      state.shardsCollected = 0;
+      state.baseSpeed = 34;
+      state.speed = 34;
+      state.runPhase = 0;
+      state.lastStepIndex = -1;
+      state.slowMoTimer = 0;
+      state.shake = 0;
+      state.damageFlash = 0;
+      state.nearMissFlash = 0;
+      state.playerX = 0;
+      state.playerVx = 0;
+      state.playerRoll = 0;
+      state.pointerTargetX = 0;
+      state.sectorIndex = 0;
+      state.newBest = false;
+
+      setAccentCSS(SECTORS[0].accent);
+      dom.hudSector.textContent = SECTORS[0].name;
+      dom.startOverlay.classList.add('hidden');
+      dom.pauseOverlay.classList.add('hidden');
+      dom.gameoverOverlay.classList.add('hidden');
+      dom.wrap.classList.remove('ui-active');
+
+      // Seed initial corridor rows
+      for (let z = -42; z >= SPAWN_Z; z -= 24) {
+        spawnEntityRow(z);
+      }
+      spawnCallout('RUN INITIATED', SECTORS[0].accent);
+    }
+
+    function pauseGame() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      dom.pauseOverlay.classList.remove('hidden');
+      dom.pauseOverlay.classList.add('flex');
+      dom.wrap.classList.add('ui-active');
+      dom.pauseIcon.textContent = '▶';
+      dom.pauseLabel.textContent = 'Resume';
+    }
+
+    function resumeGame() {
+      if (state.mode !== 'paused') return;
+      sound.unlock();
+      state.mode = 'playing';
+      dom.pauseOverlay.classList.add('hidden');
+      dom.pauseOverlay.classList.remove('flex');
+      dom.wrap.classList.remove('ui-active');
+      dom.pauseIcon.textContent = '⏸';
+      dom.pauseLabel.textContent = 'Pause';
+    }
+
+    function triggerGameOver() {
+      if (state.mode === 'gameover') return;
+      state.mode = 'gameover';
+      state.shake = 1.15;
+      state.damageFlash = 1.0;
+      sound.crash();
+
+      const finalScore = Math.floor(state.score);
+      if (finalScore > bestScore) {
+        bestScore = finalScore;
+        state.newBest = true;
+        localStorage.setItem(STORAGE_KEY, String(bestScore));
+      }
+
+      dom.goScore.textContent = finalScore.toLocaleString();
+      dom.goBest.textContent = bestScore.toLocaleString();
+      dom.hudBest.textContent = bestScore.toLocaleString();
+      dom.goDistance.textContent = `${Math.floor(state.distance)}m`;
+      dom.goStats.textContent = `${state.nearMisses} / ${state.shardsCollected}`;
+      dom.goNewBest.textContent = state.newBest ? '★ NEW RECORD ★' : '';
+
+      dom.gameoverOverlay.classList.remove('hidden');
+      dom.gameoverOverlay.classList.add('flex');
+      dom.wrap.classList.add('ui-active');
+
+      spawnBurst(new THREE.Vector3(state.playerX, 1.6, 1.4), 0xf43f5e, 34, 1.35);
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-replay').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', startGame);
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.mode === 'playing') pauseGame();
+      else if (state.mode === 'paused') resumeGame();
+    });
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      sound.unlock();
+      const muted = sound.toggleMute();
+      dom.audioIcon.textContent = muted ? '🔇' : '🔊';
+      dom.audioLabel.textContent = muted ? 'Muted' : 'SFX';
+    });
+
+    // =========================================================================
+    // 11. MAIN SIMULATION LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    let spawnAccumulator = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const isPlaying = state.mode === 'playing';
+      const isTitle = state.mode === 'title';
+
+      // Slow-mo factor on near-miss
+      if (state.slowMoTimer > 0) {
+        state.slowMoTimer = Math.max(0, state.slowMoTimer - rawDt);
+      }
+      const timeScale = isPlaying ? (state.slowMoTimer > 0 ? 0.42 : 1.0) : (isTitle ? 0.45 : 0.0);
+      const dt = rawDt * timeScale;
+
+      state.time += dt;
+
+      // Speed progression
+      if (isPlaying) {
+        state.baseSpeed = Math.min(76, 34 + state.distance * 0.022);
+        state.speed += (state.baseSpeed - state.speed) * Math.min(1, rawDt * 4);
+        state.distance += state.speed * dt;
+        state.score += state.speed * dt * 2.2 * state.combo;
+
+        if (state.comboTimer > 0) {
+          state.comboTimer -= rawDt;
+          if (state.comboTimer <= 0) state.combo = 1;
+        }
+      } else if (isTitle) {
+        state.speed = 20;
+      } else {
+        state.speed *= Math.pow(0.05, rawDt);
+      }
+
+      // Player steering (spring-like lerp + keyboard fallback)
+      if (isPlaying) {
+        if (state.keyDir !== 0) {
+          state.pointerTargetX = THREE.MathUtils.clamp(
+            state.pointerTargetX + state.keyDir * rawDt * 2.2,
+            -1,
+            1
+          );
+        }
+        const targetX = state.pointerTargetX * (CORRIDOR_HALF_W - 0.95);
+        const diff = targetX - state.playerX;
+        const prevVx = state.playerVx;
+        state.playerVx = diff * 13.5;
+        state.playerX += state.playerVx * rawDt;
+
+        // Subtle whoosh when whipping across lanes
+        if (Math.abs(state.playerVx - prevVx) > 22 && Math.random() < 0.35) {
+          sound.whoosh(0.45);
+        }
+
+        const targetRoll = THREE.MathUtils.clamp(-state.playerVx * 0.012, -0.14, 0.14);
+        state.playerRoll += (targetRoll - state.playerRoll) * Math.min(1, rawDt * 12);
+      } else if (isTitle) {
+        // Gentle autonomous weave on title screen
+        state.playerX = Math.sin(state.time * 0.75) * 2.1;
+        state.playerRoll = -Math.cos(state.time * 0.75) * 0.06;
+      } else {
+        state.playerRoll *= Math.pow(0.08, rawDt);
+      }
+
+      // Corridor scrolling
+      const scrollZ = state.speed * dt;
+      const totalSpan = SEGMENT_COUNT * SEGMENT_LEN;
+      for (let i = 0; i < corridorSegments.length; i++) {
+        const seg = corridorSegments[i];
+        seg.position.z += scrollZ;
+        if (seg.position.z > 14) {
+          seg.position.z -= totalSpan;
+        }
+      }
+
+      // Speed lines scrolling
+      const posAttr = speedLineGeo.getAttribute('position');
+      for (let i = 0; i < SPEED_LINE_COUNT; i++) {
+        const m = speedLineMeta[i];
+        m.z += scrollZ * 2.15;
+        if (m.z > 10) {
+          m.z = -95 - Math.random() * 20;
+        }
+        const idx = i * 6;
+        posAttr.array[idx + 2] = m.z;
+        posAttr.array[idx + 5] = m.z + m.len;
+      }
+      posAttr.needsUpdate = true;
+      speedLineMat.opacity = THREE.MathUtils.clamp((state.speed - 18) / 52 * 0.45, 0.06, 0.45);
+
+      // Spawning entities
+      if (isPlaying) {
+        spawnAccumulator += scrollZ;
+        const spacing = THREE.MathUtils.clamp(34 - state.distance * 0.008, 18.5, 34);
+        if (spawnAccumulator >= spacing) {
+          spawnAccumulator = 0;
+          spawnEntityRow(SPAWN_Z);
+        }
+      }
+
+      // Update entities & collisions
+      const playerZ = 2.5;
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const e = entities[i];
+        e.z += scrollZ;
+        e.mesh.position.z = e.z;
+        if (e.telegraph) {
+          e.telegraph.position.z = e.z;
+          // Pulse telegraph as obstacle approaches
+          const distFactor = THREE.MathUtils.clamp(1 - Math.abs(e.z - playerZ) / 95, 0, 1);
+          const childPlane = e.telegraph.children[0];
+          if (childPlane && childPlane.material) {
+            childPlane.material.opacity = 0.05 + distFactor * 0.22;
+          }
+        }
+
+        if (e.type === 'octa') {
+          e.mesh.rotation.y += e.rotSpeed * dt;
+          e.mesh.rotation.x += e.rotSpeed * 0.55 * dt;
+        } else if (e.type === 'gate') {
+          e.mesh.rotation.y += e.rotSpeed * dt;
+        } else if (e.type === 'pendulum') {
+          const swing = Math.sin(state.time * e.freq + e.phase) * 0.92;
+          e.mesh.rotation.z = swing;
+          e.x = Math.sin(swing) * e.armLen;
+          e.y = e.pivotY - Math.cos(swing) * e.armLen;
+        } else if (e.type === 'shard') {
+          e.mesh.rotation.y += 3.2 * dt;
+          e.mesh.position.y = e.y + Math.sin(state.time * 4.5 + e.z) * 0.22;
+        }
+
+        // Collision & Near-Miss checks
+        if (isPlaying) {
+          const dz = Math.abs(e.z - playerZ);
+          const dx = Math.abs(e.x - state.playerX);
+
+          if (e.type === 'shard') {
+            if (!e.collected && dz < e.halfZ + 0.85 && dx < e.halfW + PLAYER_RADIUS + 0.45) {
+              e.collected = true;
+              state.shardsCollected += 1;
+              state.combo = Math.min(8, state.combo + 1);
+              state.comboTimer = 4.2;
+              const pts = 150 * state.combo;
+              state.score += pts;
+              sound.shard(state.combo);
+              spawnBurst(e.mesh.position, SECTORS[state.sectorIndex].shard, 16, 0.9);
+              spawnCallout(`+${pts} SHARD · ${state.combo}x`, SECTORS[state.sectorIndex].shard);
+              scene.remove(e.mesh);
+              entities.splice(i, 1);
+              continue;
+            }
+          } else {
+            // Forgiving AABB hit check
+            const hitZ = dz < e.halfZ * 0.72 + PLAYER_RADIUS * 0.65;
+            const hitX = dx < e.halfW * 0.78 + PLAYER_RADIUS * 0.65;
+            if (hitZ && hitX) {
+              triggerGameOver();
+              break;
+            }
+
+            // Near-miss detection just as obstacle passes
+            if (!e.passed && e.z > playerZ + 0.4) {
+              e.passed = true;
+              if (!e.nearMissed && dx < e.halfW + PLAYER_RADIUS + 1.05) {
+                e.nearMissed = true;
+                state.nearMisses += 1;
+                state.combo = Math.min(8, state.combo + 1);
+                state.comboTimer = 4.5;
+                const bonus = 250 * state.combo;
+                state.score += bonus;
+                state.slowMoTimer = 0.34;
+                state.shake = Math.max(state.shake, 0.32);
+                state.nearMissFlash = 0.85;
+                sound.nearMiss(state.combo);
+                spawnBurst(
+                  new THREE.Vector3(state.playerX, 1.4, playerZ - 0.5),
+                  SECTORS[state.sectorIndex].accent,
+                  14,
+                  0.85
+                );
+                spawnCallout(`NEAR MISS +${bonus}`, SECTORS[state.sectorIndex].accent);
+              }
+            }
+          }
+        }
+
+        // Cleanup behind camera
+        if (e.z > DESPAWN_Z) {
+          scene.remove(e.mesh);
+          if (e.telegraph) scene.remove(e.telegraph);
+          entities.splice(i, 1);
+        }
+      }
+
+      // Update burst particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= rawDt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vel.y -= 18 * rawDt;
+        p.mesh.position.addScaledVector(p.vel, rawDt);
+        p.mesh.rotation.x += p.rotSpeed * rawDt;
+        p.mesh.rotation.y += p.rotSpeed * 0.7 * rawDt;
+        const s = Math.max(0.01, p.life / p.maxLife);
+        p.mesh.scale.setScalar(s);
+      }
+
+      // =====================================================================
+      // AUTHENTIC RUNNING CAMERA BOB + FOOTSTEP CADENCE + DYNAMIC FOV
+      // =====================================================================
+      const cadence = (state.speed / 34) * 11.2;
+      if (state.mode !== 'paused') {
+        state.runPhase += cadence * dt;
+      }
+
+      if (isPlaying) {
+        const stepIdx = Math.floor(state.runPhase / Math.PI);
+        if (stepIdx !== state.lastStepIndex && stepIdx > 0) {
+          state.lastStepIndex = stepIdx;
+          sound.footstep(stepIdx);
+        }
+      }
+
+      const bobAmp = isPlaying ? 0.145 : isTitle ? 0.06 : 0.0;
+      const bobY = Math.abs(Math.sin(state.runPhase)) * bobAmp;
+      const swayX = Math.sin(state.runPhase * 0.5) * (isPlaying ? 0.075 : 0.03);
+      const impactDip = Math.pow(Math.max(0, -Math.cos(state.runPhase)), 4) * (isPlaying ? 0.05 : 0);
+
+      // Shake decay
+      state.shake = Math.max(0, state.shake - rawDt * 2.4);
+      const shakeX = (Math.random() - 0.5) * state.shake * 0.35;
+      const shakeY = (Math.random() - 0.5) * state.shake * 0.35;
+
+      camera.position.set(
+        state.playerX + swayX + shakeX,
+        1.82 + bobY - impactDip + shakeY,
+        playerZ
+      );
+      camera.rotation.z = state.playerRoll + Math.sin(state.runPhase * 0.5) * 0.014;
+      camera.rotation.x = Math.sin(state.runPhase) * 0.016 - state.shake * 0.04;
+      camera.rotation.y = -state.playerVx * 0.0045;
+
+      // Dynamic FOV kick with velocity
+      const targetFov = 74 + Math.max(0, (state.speed - 24) * 0.42) + (state.slowMoTimer > 0 ? 5 : 0);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, rawDt * 7);
+      camera.updateProjectionMatrix();
+
+      // Lights follow runner
+      runnerLight.position.set(state.playerX, 2.3, playerZ - 1.2);
+      deepLight.position.set(state.playerX * 0.5, 3.2, -55);
+
+      // Screen flash decay
+      state.damageFlash = Math.max(0, state.damageFlash - rawDt * 2.2);
+      state.nearMissFlash = Math.max(0, state.nearMissFlash - rawDt * 3.2);
+      dom.damageFlash.style.opacity = String(state.damageFlash);
+      dom.nearMissFlash.style.opacity = String(state.nearMissFlash);
+
+      // Sector colors
+      updateSectorColors(rawDt);
+
+      // HUD updates
+      dom.hudScore.textContent = Math.floor(state.score).toLocaleString();
+      dom.hudDistance.textContent = `${Math.floor(state.distance)}m`;
+      dom.hudSpeed.textContent = (state.speed / 34).toFixed(1);
+      dom.hudCombo.textContent = `${state.combo}x`;
+
+      const lanePct = THREE.MathUtils.clamp((state.playerX / (CORRIDOR_HALF_W - 0.95)) * 50 + 50, 8, 92);
+      dom.laneCursor.style.left = `${lanePct}%`;
+
+      // Render with bloom or safe fallback
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+    }
+
+    // Responsive Resize
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      if (composer) {
+        composer.setSize(w, h);
+      }
+      if (bloomPass) {
+        bloomPass.resolution.set(w, h);
+      }
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
