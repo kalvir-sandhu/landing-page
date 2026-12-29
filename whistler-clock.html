@@ -107,11 +107,12 @@ async function useKey(bytes) {
   await tick();
 }
 
-// Same inputs and maths as refreshSegments() in the Android app
+// Each input includes every level above it, e.g. DAY:2026/12/29
 async function computeSegments(now) {
   const p = (n, w = 2) => String(n).padStart(w, "0");
-  const parts = [["YEAR", p(now.getFullYear(), 4)], ["MONTH", p(now.getMonth() + 1)], ["DAY", p(now.getDate())],
-                 ["HOUR", p(now.getHours())], ["MIN", p(now.getMinutes())]];
+  const values = [p(now.getFullYear(), 4), p(now.getMonth() + 1), p(now.getDate()),
+                  p(now.getHours()), p(now.getMinutes())];
+  const parts = ["YEAR", "MONTH", "DAY", "HOUR", "MIN"].map((label, i) => [label, values.slice(0, i + 1).join("/")]);
   return Promise.all(parts.map(async ([label, value]) => {
     const b = new Uint8Array(await crypto.subtle.sign("HMAC", hmacKey, enc.encode(label + ":" + value)));
     const first = b[0] % 2 === 0 ? 1 : -1;
