@@ -4,30 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Whistler clock</title>
-<meta name="claude:search" content="A zigzag strip with HMAC-SHA256 signature codes generated from a private key. Export the key as a passphrase-protected file, or import one. White and blue on black.">
+<meta name="claude:search" content="An encrypted line-by-line notes editor beside a zigzag strip with HMAC-SHA256 signature codes generated from a private key. Export the key as a passphrase-protected file, or import one. White and blue on black.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap">
 <style>
   :root { color-scheme: dark; box-sizing: border-box; padding: env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
-          --bg:#000; --fg:#fff; --blue:#0a84ff; --panel:#2c2c2e; --err:#ff453a; }
+          --bg:#000; --fg:#fff; --blue:#0a84ff; --panel:#2c2c2e; --err:#ff453a; --dim:#8e8e93; }
   *, *::before, *::after { box-sizing: inherit; }
   html, body { height: 100%; }
-  body { margin:0; background:var(--bg); color:var(--fg); font-family: ui-monospace, Menlo, Consolas, monospace;
-         display:flex; flex-direction:column; align-items:center; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family: "Fira Code", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+         display:flex; }
+  #notes { flex:1; min-width:0; overflow-y:auto; padding:12px; border-right:1px solid var(--panel); }
+  .row { display:flex; gap:12px; align-items:flex-start; }
+  .codes { flex:none; white-space:pre; font-size:.7rem; line-height:1.5rem; width:24ch; color:var(--blue); }
+  .row textarea { flex:1; min-width:0; resize:none; overflow:hidden; border:0; padding:0; background:transparent; color:var(--fg);
+         font:inherit; font-size:.95rem; line-height:1.5rem; font-variant-ligatures:contextual; }
+  .row textarea.sealed { color:var(--dim); white-space:pre; }
+  .row:focus-within { background:#111; }
+  #clock { flex:none; width:340px; display:flex; flex-direction:column; align-items:center; min-height:0; overflow-y:auto; }
   header { text-align:center; padding-top:12px; }
   #prefix { font-size:clamp(3rem,14vmin,6rem); font-weight:700; letter-spacing:.08em; line-height:1; }
   #strip { position:relative; flex:1; min-height:320px; width:min(200px,90vw); margin:12px 0; }
   canvas { position:absolute; inset:0; width:100%; height:100%; }
   .seg { position:absolute; left:0; height:20%; padding-top:6px; font-size:1.25rem; text-shadow:0 0 4px #000,0 0 4px #000; }
   footer { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:0 12px 12px; }
-  button, input { font:inherit; font-size:.85rem; color:var(--fg); background:var(--panel); border:0; border-radius:20px; padding:9px 16px; }
+  button, footer input { font:inherit; font-size:.85rem; color:var(--fg); background:var(--panel); border:0; border-radius:20px; padding:9px 16px; }
   button { cursor:pointer; }
   :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
   form[hidden] { display:none; }
   form { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   #status { width:100%; text-align:center; font-size:.8rem; margin:0; min-height:1em; }
   #status.error { color:var(--err); }
+  @media (max-width:800px) {
+    body { flex-direction:column-reverse; height:auto; }
+    #clock { width:100%; }
+    #notes { border:0; flex:none; }
+    .row { flex-direction:column; gap:0; }
+    .row textarea { width:100%; flex:none; }
+  }
 </style>
 </head>
 <body>
+<main id="notes" aria-label="Encrypted notes"></main>
+<div id="clock">
 <header><div id="prefix" aria-label="Key code">····</div></header>
 <div id="strip"><canvas></canvas><div id="labels"></div></div>
 <footer>
@@ -46,12 +64,14 @@
     <button type="button" id="cancelExport">Cancel</button>
   </form>
 </footer>
+</div>
 <script>
 const STORE = "whistler.key.hex";
+const NOTES = "whistler.notes.v1";
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector("canvas");
 const enc = new TextEncoder();
-let keyBytes, hmacKey, segments = [], minute = "", pending = null;
+let keyBytes, hmacKey, notesKey, segments = [], minute = "", pending = null;
 
 const toHex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
 const fromHex = h => {
@@ -76,6 +96,11 @@ function loadOrCreate() {
 
 async function useKey(bytes) {
   hmacKey = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  // A separate AES key for notes, derived from the same private key
+  const base = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
+  notesKey = await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: enc.encode("whistler-notes-v1") },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   keyBytes = bytes;
   $("prefix").textContent = toHex(bytes).slice(0, 4).toUpperCase();
   minute = "";
@@ -124,6 +149,154 @@ async function tick() {
     return d;
   }));
   draw();
+}
+
+/* ---------- Notes: only ciphertext and time codes are ever stored ---------- */
+let blocks = [], canSave = true;
+const toB64 = b => btoa(Array.from(b, x => String.fromCharCode(x)).join(""));
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+function persist() {
+  if (!canSave) return;
+  const data = blocks.filter(b => b.data).map(({ codes, iv, data }) => ({ codes, iv, data }));
+  try { localStorage.setItem(NOTES, JSON.stringify(data)); }
+  catch { say("Couldn’t save your notes in this browser.", true); }
+}
+
+// y/m/d h;m, leaving a gap wherever a code matches the line above
+function renderCodes() {
+  let above = [];
+  for (const b of blocks) {
+    if (!b.codes) { b.label.textContent = ""; continue; }
+    b.label.textContent = b.codes.map((c, i) => {
+      const part = ["", "/", "/", " ", ";"][i] + c;
+      return c === above[i] ? " ".repeat(part.length) : part;
+    }).join("");
+    above = b.codes;
+  }
+}
+
+const grow = el => { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; };
+
+function showSealed(b) {
+  b.open = false;
+  b.el.readOnly = true;
+  b.el.classList.add("sealed");
+  b.el.value = b.data || "";
+  b.el.style.height = "1.5rem";
+}
+
+// Jobs for one line run in order, so an older save can't overwrite a newer one
+function seal(b, text) {
+  const key = notesKey;
+  b.job = b.job.then(async () => {
+    if (!text) { b.iv = b.data = null; persist(); return; }
+    if (!b.codes) { b.codes = (await computeSegments(b.born)).map(s => s.code); renderCodes(); }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text));
+    b.iv = toB64(iv); b.data = toB64(new Uint8Array(data));
+    persist();
+  }).catch(() => say("Couldn’t encrypt that line.", true));
+}
+
+async function open(b) {
+  await b.job;
+  let text = "";
+  if (b.data) {
+    try {
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(b.iv) }, notesKey, fromB64(b.data));
+      text = new TextDecoder().decode(plain);
+    } catch {
+      return say("That line was written with a different key. Import that key to read it.", true);
+    }
+  }
+  if (document.activeElement !== b.el) return;
+  b.open = true;
+  b.el.classList.remove("sealed");
+  b.el.readOnly = false;
+  b.el.value = text;
+  grow(b.el);
+  b.el.setSelectionRange(text.length, text.length);
+}
+
+// Is the caret on the first (-1) or last (+1) visual row of a wrapped line?
+function atEdge(el, dir) {
+  const m = document.createElement("div"), mark = document.createElement("span");
+  const s = getComputedStyle(el);
+  m.style.cssText = "position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word";
+  m.style.font = s.font; m.style.width = el.clientWidth + "px";
+  document.body.append(m);
+  const top = pos => {
+    mark.textContent = el.value.slice(pos) || ".";
+    m.replaceChildren(el.value.slice(0, pos), mark);
+    return mark.offsetTop;
+  };
+  const edge = top(el.selectionStart) === top(dir < 0 ? 0 : el.value.length);
+  m.remove();
+  return edge;
+}
+
+function addBlock(saved = {}) {
+  const row = document.createElement("div"), label = document.createElement("div"), el = document.createElement("textarea");
+  row.className = "row"; label.className = "codes";
+  el.rows = 1; el.setAttribute("aria-label", "Note line");
+  row.append(label, el);
+  $("notes").append(row);
+  const b = { ...saved, label, el, open: false, job: Promise.resolve() };
+  blocks.push(b);
+  showSealed(b);
+
+  el.onfocus = () => open(b);
+  el.onblur = () => {
+    if (!b.open) return;
+    const text = el.value;
+    seal(b, text);
+    b.job = b.job.then(() => {
+      if (document.activeElement === el) return;
+      showSealed(b);
+      // Drop emptied lines, but always keep one to type in
+      if (!b.data && blocks.length > 1 && b !== blocks[blocks.length - 1]) {
+        blocks.splice(blocks.indexOf(b), 1); row.remove(); renderCodes(); persist();
+      }
+    });
+  };
+  el.oninput = () => {
+    if (!b.open) return;
+    if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, " ");
+    if (!b.codes) b.born = new Date();
+    grow(el);
+    seal(b, el.value);
+  };
+  el.onkeydown = e => {
+    if (e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    const i = blocks.indexOf(b);
+    let next;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      next = blocks[i + 1] || (el.value ? addBlock() : null);
+    } else if (e.key === "ArrowUp" && (!b.open || atEdge(el, -1))) {
+      next = blocks[i - 1];
+    } else if (e.key === "ArrowDown" && (!b.open || atEdge(el, 1))) {
+      next = blocks[i + 1];
+    } else if (e.key === "Backspace" && b.open && !el.value) {
+      next = blocks[i - 1];
+    } else return;
+    if (next) { e.preventDefault(); next.el.focus(); }
+  };
+  return b;
+}
+
+function loadNotes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTES) || "[]");
+    saved.forEach(({ codes, iv, data }) => addBlock({ codes, iv, data }));
+  } catch {
+    canSave = false;
+    say("Saved notes couldn’t be read, so nothing new will be saved over them.", true);
+  }
+  const draft = addBlock();
+  renderCodes();
+  draft.el.focus();
 }
 
 // Same format and settings as decrypt() below, so the file imports again
@@ -217,7 +390,7 @@ $("unlock").onsubmit = async e => {
 };
 
 new ResizeObserver(draw).observe($("strip"));
-useKey(loadOrCreate()).catch(() => say("Open this page over HTTPS to use the key functions.", true));
+useKey(loadOrCreate()).then(loadNotes).catch(() => say("Open this page over HTTPS to use the key functions.", true));
 setInterval(tick, 1000);
 </script>
 </body>
