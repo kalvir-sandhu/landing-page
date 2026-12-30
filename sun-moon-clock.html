@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sun and moon altitude</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&family=Noto+Sans+Armenian&family=Outfit:wght@300&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e1730;color:#e8ecf5;
+    font-family:Outfit,"Noto Sans Armenian","Noto Sans Math",system-ui,sans-serif}
+  svg{position:fixed;inset:0;width:100%;height:100%}
+  text{fill:currentColor;text-anchor:middle;dominant-baseline:central}
+  .sun{color:#ffb43a}.moon{color:#a9d6ff}
+  #stats{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));
+    display:flex;justify-content:center;gap:2.5em;font-size:clamp(20px,5vw,32px);
+    font-variant-numeric:tabular-nums}
+  #place{position:fixed;inset:auto 0 70% 0;text-align:center;padding:0 16px}
+  input,button{font:inherit;padding:6px 10px;margin:4px;border-radius:6px;border:1px solid #6b789c;background:#18233f;color:inherit}
+  input{width:8em}
+</style>
+</head>
+<body>
+<svg id="sky" role="img" aria-label="Sun and moon altitude and compass direction"></svg>
+<div id="stats"><span class="sun">⧋ <b id="sv">–</b></span><span class="moon">Փ <b id="mv">–</b></span></div>
+<div id="place" hidden>
+  <p>Location wasn’t detected. Enter it to continue.</p>
+  <input id="lat" type="number" step="any" placeholder="Latitude" aria-label="Latitude">
+  <input id="lng" type="number" step="any" placeholder="Longitude" aria-label="Longitude">
+  <button id="go">Show sky</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script>
+const svg = document.getElementById('sky');
+const $ = id => document.getElementById(id);
+let observer = null;
+
+function position(body, date) {
+  const eq = Astronomy.Equator(body, date, observer, true, true);
+  return Astronomy.Horizon(date, observer, eq.ra, eq.dec, 'normal');
+}
+
+function draw() {
+  const w = innerWidth, h = innerHeight, cx = w / 2, cy = h / 2;
+  const r = Math.min(w, h) * 0.17;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+  const bodies = [];
+  if (observer) {
+    const now = new Date();
+    for (const [name, cls, glyph, out] of [['Sun','sun','⧋','sv'], ['Moon','moon','Փ','mv']]) {
+      const p = position(name, now);
+      bodies.push({ cls, glyph, alt: p.altitude, az: p.azimuth });
+      $(out).textContent = p.altitude.toFixed(3) + '°';
+    }
+  }
+
+  // Altitude "triangles": horizon is mid-screen (never drawn), +90° is the top, -90° the bottom
+  let out = '';
+  for (const b of bodies) {
+    const y = cy - (b.alt / 90) * (cy - 24);
+    out += `<g class="${b.cls}">
+      <polyline points="0,${cy} ${cx},${y} ${w},${cy}" fill="none" stroke="currentColor"
+        stroke-width="2" ${b.alt < 0 ? 'stroke-dasharray="6 8" opacity=".55"' : ''}/>
+      <circle cx="${cx}" cy="${y}" r="4" fill="currentColor"/></g>`;
+  }
+
+  // Compass: North is up, azimuth runs clockwise
+  out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0e1730" fill-opacity=".88" stroke="#6b789c"/>
+    <text x="${cx}" y="${cy - r + 18}" font-size="18">N</text>
+    <path d="M${cx} ${cy - r}v-8" stroke="#e8ecf5" stroke-width="2"/>`;
+  for (const b of bodies) {
+    const a = b.az * Math.PI / 180;
+    const x = cx + r * Math.sin(a), y = cy - r * Math.cos(a);
+    out += `<g class="${b.cls}" opacity="${b.alt < 0 ? .55 : 1}">
+      <line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor"/>
+      <circle cx="${x}" cy="${y}" r="17" fill="#0e1730" stroke="currentColor" stroke-width="2"/>
+      <text x="${x}" y="${y}" font-size="19">${b.glyph}</text></g>`;
+  }
+  svg.innerHTML = out;
+}
+
+function setLocation(lat, lng, height = 0) {
+  observer = new Astronomy.Observer(lat, lng, height);
+  $('place').hidden = true;
+  draw();
+}
+
+function askManually() { if (!observer) $('place').hidden = false; }
+
+$('go').onclick = () => {
+  const lat = parseFloat($('lat').value), lng = parseFloat($('lng').value);
+  if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) setLocation(lat, lng);
+};
+
+if (navigator.geolocation) {
+  navigator.geolocation.watchPosition(
+    p => setLocation(p.coords.latitude, p.coords.longitude, p.coords.altitude || 0),
+    askManually,
+    { enableHighAccuracy: true, timeout: 15000 });
+} else askManually();
+
+addEventListener('resize', draw);
+setInterval(draw, 250);
+draw();
+</script>
+</body>
+</html>
