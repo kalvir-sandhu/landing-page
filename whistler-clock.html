@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Whistler clock</title>
-<meta name="claude:search" content="An encrypted line-by-line notes editor beside a zigzag strip with HMAC-SHA256 signature codes generated from a private key. Export the key as a passphrase-protected file, or import one. White and blue on black.">
+<meta name="claude:search" content="An encrypted line-by-line notes editor beside a zigzag strip with HMAC-SHA256 signature codes generated from a private key. Back up the key and encrypted notes to a passphrase-protected file, or import one. White and blue on black.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap">
 <style>
   :root { color-scheme: dark; box-sizing: border-box; padding: env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
@@ -50,17 +50,17 @@
 <div id="strip"><canvas></canvas><div id="labels"></div></div>
 <footer>
   <p id="status" role="status"></p>
-  <button type="button" id="pick">Import key</button>
-  <button type="button" id="export">Export key</button>
+  <button type="button" id="pick">Import backup</button>
+  <button type="button" id="export">Export backup</button>
   <input type="file" id="file" hidden>
   <form id="unlock" hidden>
     <input type="password" id="pass" placeholder="Passphrase" aria-label="Passphrase" autocomplete="off" required>
-    <button>Unlock key</button>
+    <button>Unlock</button>
     <button type="button" id="cancel">Cancel</button>
   </form>
   <form id="lock" hidden>
     <input type="text" id="newpass" aria-label="Passphrase for the exported key" autocomplete="off" spellcheck="false" autocapitalize="off" minlength="8" required>
-    <button>Download key</button>
+    <button>Download backup</button>
     <button type="button" id="cancelExport">Cancel</button>
   </form>
 </footer>
@@ -157,11 +157,28 @@ let blocks = [], canSave = true;
 const toB64 = b => btoa(Array.from(b, x => String.fromCharCode(x)).join(""));
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
+const storedNotes = () => blocks.filter(b => b.data).map(({ codes, iv, data }) => ({ codes, iv, data }));
+const isNote = n => n && Array.isArray(n.codes) && n.codes.length === 5 &&
+  n.codes.every(c => /^[0-9A-F]{4}$/.test(c)) && typeof n.iv === "string" && typeof n.data === "string";
+
+// Adds lines from a backup after the existing ones, skipping any already here
+async function addNotes(list) {
+  await Promise.all(blocks.map(b => b.job));
+  const have = new Set(blocks.map(b => b.iv + b.data));
+  const fresh = list.filter(n => isNote(n) && !have.has(n.iv + n.data));
+  if (!fresh.length) return { count: 0, saved: true };
+  blocks.filter(b => !b.data).forEach(b => b.el.parentElement.remove());
+  blocks = blocks.filter(b => b.data);
+  fresh.forEach(({ codes, iv, data }) => addBlock({ codes, iv, data }));
+  addBlock();
+  renderCodes();
+  return { count: fresh.length, saved: persist() };
+}
+
 function persist() {
-  if (!canSave) return;
-  const data = blocks.filter(b => b.data).map(({ codes, iv, data }) => ({ codes, iv, data }));
-  try { localStorage.setItem(NOTES, JSON.stringify(data)); }
-  catch { say("Couldn’t save your notes in this browser.", true); }
+  if (!canSave) return false;
+  try { localStorage.setItem(NOTES, JSON.stringify(storedNotes())); return true; }
+  catch { say("Couldn’t save your notes in this browser.", true); return false; }
 }
 
 // y/m/d h;m, leaving a gap wherever a code matches the line above
@@ -347,7 +364,8 @@ $("lock").onsubmit = async e => {
   e.preventDefault();
   try {
     const pass = $("newpass").value;
-    const file = await encrypt(keyBytes, pass);
+    await Promise.all(blocks.map(b => b.job)); // finish sealing the latest edits
+    const file = { ...await encrypt(keyBytes, pass), notes: storedNotes() };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: "application/json" }));
     a.download = "whistler_key.json";
@@ -366,7 +384,7 @@ $("file").onchange = async e => {
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
-  if (f.size > 65536) return say("That file is too large to be a key.", true);
+  if (f.size > 10 * 1024 * 1024) return say("That file is too large to be a backup.", true);
   const raw = new Uint8Array(await f.arrayBuffer());
   let json = null;
   try { json = JSON.parse(new TextDecoder().decode(raw)); } catch {}
@@ -382,9 +400,14 @@ $("file").onchange = async e => {
 $("unlock").onsubmit = async e => {
   e.preventDefault();
   try {
-    const bytes = await decrypt(pending, $("pass").value);
+    const file = pending;
+    const bytes = await decrypt(file, $("pass").value);
     closeUnlock();
     await replaceKey(bytes);
+    if (Array.isArray(file.notes)) {
+      const { count, saved } = await addNotes(file.notes);
+      say(`Key imported. Notes added: ${count}.` + (saved ? "" : " They couldn’t be saved in this browser."), !saved);
+    }
   } catch {
     say("Wrong passphrase or damaged key file.", true);
   }
