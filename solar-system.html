@@ -4,542 +4,537 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Live Solar System Orrery & Altitude Tracker</title>
-    <!-- Load Tailwind CSS -->
+    <!-- Tailwind CSS for clean responsive HUD layout -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Load Inter & JetBrains Mono fonts for clean modern typography and tabular numbers -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-        body, html {
+        /* Ensure full-viewport, zero-scroll canvas experience */
+        html, body {
             margin: 0;
             padding: 0;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
             overflow: hidden;
             background-color: #03050a;
-            font-family: 'Inter', sans-serif;
-            color: #e2e8f0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #f1f5f9;
             user-select: none;
+            -webkit-font-smoothing: antialiased;
         }
-        .font-mono-tabular {
-            font-family: 'JetBrains Mono', monospace;
-            font-variant-numeric: tabular-nums;
-        }
-        canvas {
+
+        canvas#orreryCanvas {
             display: block;
             width: 100%;
             height: 100%;
         }
-        /* Subtle glassmorphism panel styling */
-        .glass-panel {
-            background: rgba(10, 15, 28, 0.65);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .glass-hud {
+            background: rgba(10, 15, 28, 0.58);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-pill {
+            background: rgba(10, 15, 28, 0.45);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
         }
     </style>
 </head>
-<body class="relative w-screen h-screen overflow-hidden bg-[#03050a]">
+<body class="relative w-full h-full bg-[#03050a]">
 
-    <!-- Full-screen HTML5 Canvas for Starfield & Solar System Orrery -->
+    <!-- Full-screen Orrery Canvas -->
     <canvas id="orreryCanvas"></canvas>
 
-    <!-- Top Overlay: Live Time & Location Info -->
-    <header class="pointer-events-none absolute top-0 left-0 right-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-4 sm:p-6 z-10">
-        <!-- Title & Live Clock -->
-        <div class="glass-panel rounded-2xl px-4 py-2.5 shadow-lg">
-            <h1 class="text-xs sm:text-sm font-semibold tracking-widest uppercase text-slate-300">
-                Solar System Orrery
-            </h1>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-xs text-slate-400 font-mono-tabular">
-                <span id="localTimeDisplay">--:--:-- Local</span>
-                <span class="text-slate-600 hidden sm:inline">•</span>
-                <span id="utcTimeDisplay">--:--:-- UTC</span>
-            </div>
+    <!-- Subtle Top Location & Live Clock Indicator -->
+    <header class="pointer-events-none fixed top-0 left-0 right-0 flex flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6 pt-4 z-10">
+        <div class="glass-pill pointer-events-auto flex items-center gap-2.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-slate-200/90">
+            <span id="locDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="locationText" class="font-medium tracking-wide">Detecting location…</span>
         </div>
 
-        <!-- Location Coordinates & Source Badge -->
-        <div class="glass-panel rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-3 pointer-events-auto">
-            <div class="flex flex-col items-end">
-                <div class="flex items-center gap-2">
-                    <span id="locationDot" class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="locationSource" class="text-[11px] font-medium uppercase tracking-wider text-slate-300">
-                        Locating...
-                    </span>
-                </div>
-                <span id="coordsDisplay" class="text-xs text-slate-400 font-mono-tabular mt-0.5">
-                    51.5220° N, 0.7200° W
-                </span>
-            </div>
+        <div class="glass-pill flex items-center gap-3 px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-slate-300/90 mono">
+            <span id="localClock">--:--:--</span>
+            <span class="text-slate-600">|</span>
+            <span id="utcClock" class="text-slate-400">--:--:-- UTC</span>
         </div>
     </header>
 
-    <!-- Bottom Overlay: Sun & Moon Altitude Readout Panel -->
-    <footer class="pointer-events-none absolute bottom-0 left-0 right-0 flex justify-center p-4 sm:p-6 z-10">
-        <div class="glass-panel rounded-2xl px-6 sm:px-10 py-3.5 sm:py-4 shadow-2xl flex flex-row items-center gap-6 sm:gap-12 border border-white/10">
+    <!-- Bottom Centered Glassmorphic Altitude HUD -->
+    <footer class="pointer-events-none fixed bottom-0 left-0 right-0 flex justify-center px-4 pb-5 sm:pb-6 z-10">
+        <div class="glass-hud pointer-events-auto flex items-center gap-6 sm:gap-10 px-6 sm:px-8 py-3.5 rounded-2xl">
             <!-- Sun Altitude -->
-            <div class="flex items-center gap-3 sm:gap-4">
-                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shadow-[0_0_15px_rgba(245,158,11,0.25)]">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.3"/>
-                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 shadow-lg shadow-amber-500/30 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"></circle>
+                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
                     </svg>
                 </div>
                 <div class="flex flex-col">
-                    <span class="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-slate-400">
-                        Sun Altitude
-                    </span>
-                    <span id="sunAltitudeDisplay" class="text-xl sm:text-3xl font-semibold text-amber-300 font-mono-tabular tracking-tight">
-                        --.--°
-                    </span>
+                    <span class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 font-medium">Sun Altitude</span>
+                    <span id="sunAltValue" class="mono text-lg sm:text-2xl font-semibold text-amber-300 leading-tight">--.--°</span>
                 </div>
             </div>
 
-            <!-- Vertical Divider -->
+            <!-- Divider -->
             <div class="w-px h-10 bg-white/10"></div>
 
             <!-- Moon Altitude -->
-            <div class="flex items-center gap-3 sm:gap-4">
-                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-slate-400/15 border border-slate-300/30 flex items-center justify-center shadow-[0_0_15px_rgba(203,213,225,0.2)]">
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6 text-slate-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" fill="currentColor" fill-opacity="0.25" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-slate-200 via-slate-300 to-slate-500 shadow-lg shadow-slate-300/20 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-slate-900" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
                     </svg>
                 </div>
                 <div class="flex flex-col">
-                    <span class="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-slate-400">
-                        Moon Altitude
-                    </span>
-                    <span id="moonAltitudeDisplay" class="text-xl sm:text-3xl font-semibold text-slate-100 font-mono-tabular tracking-tight">
-                        --.--°
-                    </span>
+                    <span class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 font-medium">Moon Altitude</span>
+                    <span id="moonAltValue" class="mono text-lg sm:text-2xl font-semibold text-sky-200 leading-tight">--.--°</span>
                 </div>
             </div>
         </div>
     </footer>
 
     <script>
-        /**
-         * Live Solar System Orrery & Altitude Tracker
-         * Uses J2000.0 astronomical orbital elements to compute real-time
-         * heliocentric planet positions, geocentric lunar position, and
-         * topocentric Sun/Moon altitudes for the observer's location.
-         */
+        (function () {
+            'use strict';
 
-        // ==========================================
-        // 1. State & Configuration
-        // ==========================================
-        const state = {
-            // Default fallback location: Maidenhead, UK
-            lat: 51.5220,
-            lon: -0.7200,
-            locationSource: 'Fallback (Maidenhead, UK)',
-            isDetected: false,
-            stars: [],
-            width: 0,
-            height: 0,
-            dpr: window.devicePixelRatio || 1
-        };
+            // =========================================================================
+            // 1. CONSTANTS, FALLBACK LOCATION & PLANETARY DATA (J2000.0 Elements)
+            // =========================================================================
+            const DEG2RAD = Math.PI / 180;
+            const RAD2DEG = 180 / Math.PI;
 
-        // DOM references
-        const canvas = document.getElementById('orreryCanvas');
-        const ctx = canvas.getContext('2d');
-        const localTimeDisplay = document.getElementById('localTimeDisplay');
-        const utcTimeDisplay = document.getElementById('utcTimeDisplay');
-        const locationSourceEl = document.getElementById('locationSource');
-        const locationDotEl = document.getElementById('locationDot');
-        const coordsDisplayEl = document.getElementById('coordsDisplay');
-        const sunAltitudeDisplay = document.getElementById('sunAltitudeDisplay');
-        const moonAltitudeDisplay = document.getElementById('moonAltitudeDisplay');
+            // Default fallback: Maidenhead, UK
+            const observer = {
+                lat: 51.5217,
+                lon: -0.7177,
+                label: 'Maidenhead, UK (51.52°N, 0.72°W)',
+                isDefault: true
+            };
 
-        // Planetary orbital elements (J2000.0 Epoch)
-        // L0: Mean longitude at J2000.0 (deg)
-        // n:  Mean daily motion (deg/day)
-        // w:  Longitude of perihelion (deg)
-        // e:  Orbital eccentricity
-        // a:  Semi-major axis (AU) for radial scaling
-        const PLANETS = [
-            { name: 'Mercury', a: 0.387, L0: 252.2509, n: 4.09233445, w: 77.4561, e: 0.2056, color: '#a8a29e', radius: 3.5 },
-            { name: 'Venus',   a: 0.723, L0: 181.9798, n: 1.60213034, w: 131.5637, e: 0.0068, color: '#eab308', radius: 5.0 },
-            { name: 'Earth',   a: 1.000, L0: 100.4664, n: 0.98564736, w: 102.9373, e: 0.0167, color: '#3b82f6', radius: 5.5, hasMoon: true },
-            { name: 'Mars',    a: 1.524, L0: 355.4330, n: 0.52403295, w: 336.0602, e: 0.0934, color: '#ef4444', radius: 4.2 },
-            { name: 'Jupiter', a: 5.203, L0: 34.3515,  n: 0.08309121, w: 14.3312,  e: 0.0489, color: '#d97706', radius: 10.5 },
-            { name: 'Saturn',  a: 9.537, L0: 50.0774,  n: 0.03345965, w: 93.0572,  e: 0.0565, color: '#fde047', radius: 8.8, hasRings: true },
-            { name: 'Uranus',  a: 19.191, L0: 314.0550, n: 0.01173129, w: 173.0053, e: 0.0457, color: '#22d3ee', radius: 6.5 },
-            { name: 'Neptune', a: 30.069, L0: 304.3487, n: 0.00598103, w: 48.1202,  e: 0.0113, color: '#6366f1', radius: 6.2 }
-        ];
+            // J2000.0 Mean Orbital Elements for Heliocentric Ecliptic Longitude
+            // L0: Mean longitude at J2000.0 (deg), n: mean motion (deg/day)
+            // wBar: longitude of perihelion (deg), e: orbital eccentricity
+            const PLANETS = [
+                { name: 'Mercury', L0: 252.2509, n: 4.09233445, wBar: 77.4561, e: 0.20563, radius: 3.5, color: '#b5afa7', glow: 'rgba(181,175,167,0.35)', orbitFactor: 0.145 },
+                { name: 'Venus',   L0: 181.9798, n: 1.60213034, wBar: 131.5637, e: 0.00677, radius: 5.5, color: '#e8c48b', glow: 'rgba(232,196,139,0.40)', orbitFactor: 0.225 },
+                { name: 'Earth',   L0: 100.4664, n: 0.98564736, wBar: 102.9373, e: 0.01671, radius: 6.0, color: '#3b82f6', glow: 'rgba(59,130,246,0.50)',  orbitFactor: 0.325, isEarth: true },
+                { name: 'Mars',    L0: 355.4330, n: 0.52403295, wBar: 336.0602, e: 0.09340, radius: 4.5, color: '#e06b4f', glow: 'rgba(224,107,79,0.42)',  orbitFactor: 0.425 },
+                { name: 'Jupiter', L0: 34.3515,  n: 0.08309121, wBar: 14.3312,  e: 0.04849, radius: 11.5, color: '#d8a574', glow: 'rgba(216,165,116,0.35)', orbitFactor: 0.565 },
+                { name: 'Saturn',  L0: 50.0774,  n: 0.03345965, wBar: 93.0572,  e: 0.05555, radius: 9.5, color: '#e6d3a3', glow: 'rgba(230,211,163,0.32)', orbitFactor: 0.715, hasRings: true },
+                { name: 'Uranus',  L0: 314.0550, n: 0.01172834, wBar: 173.0053, e: 0.04630, radius: 7.0, color: '#7ee0e6', glow: 'rgba(126,224,230,0.35)', orbitFactor: 0.850 },
+                { name: 'Neptune', L0: 304.3487, n: 0.00598103, wBar: 48.1203,  e: 0.00946, radius: 6.8, color: '#4f7cff', glow: 'rgba(79,124,255,0.40)',  orbitFactor: 0.965 }
+            ];
 
-        // ==========================================
-        // 2. Astronomical Math Helpers
-        // ==========================================
-        const DEG2RAD = Math.PI / 180;
-        const RAD2DEG = 180 / Math.PI;
+            // =========================================================================
+            // 2. CANVAS & STARFIELD SETUP (DPR-AWARE)
+            // =========================================================================
+            const canvas = document.getElementById('orreryCanvas');
+            const ctx = canvas.getContext('2d');
+            let viewW = window.innerWidth;
+            let viewH = window.innerHeight;
+            let dpr = Math.max(1, window.devicePixelRatio || 1);
+            let stars = [];
 
-        /** Normalize angle to [0, 360) degrees */
-        function normDeg(deg) {
-            let res = deg % 360;
-            if (res < 0) res += 360;
-            return res;
-        }
-
-        /** Convert JS Date object to Julian Date (JD) */
-        function getJulianDate(date) {
-            return (date.getTime() / 86400000) + 2440587.5;
-        }
-
-        /**
-         * Calculate planet heliocentric ecliptic longitude (degrees)
-         * using Mean Anomaly + Equation of Center approximation.
-         */
-        function getPlanetLongitude(planet, d) {
-            const L = normDeg(planet.L0 + planet.n * d);
-            const M = normDeg(L - planet.w) * DEG2RAD;
-            const e = planet.e;
-            // Two-term Equation of Center for accurate elliptical position
-            const C = (2 * e * Math.sin(M) + 1.25 * e * e * Math.sin(2 * M)) * RAD2DEG;
-            return normDeg(L + C);
-        }
-
-        /**
-         * Calculate Sun's geocentric ecliptic coordinates (RA, Dec)
-         * based on days since J2000.0 (d).
-         */
-        function getSunCoords(d) {
-            const L = normDeg(280.460 + 0.9856474 * d);
-            const g = normDeg(357.528 + 0.9856003 * d) * DEG2RAD;
-            const lambda = normDeg(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * DEG2RAD;
-            const epsilon = (23.439 - 0.0000004 * d) * DEG2RAD; // Obliquity of ecliptic
-
-            const ra = normDeg(Math.atan2(Math.cos(epsilon) * Math.sin(lambda), Math.cos(lambda)) * RAD2DEG);
-            const dec = Math.asin(Math.sin(epsilon) * Math.sin(lambda)) * RAD2DEG;
-            return { ra, dec, lambdaDeg: lambda * RAD2DEG };
-        }
-
-        /**
-         * Calculate Moon's geocentric ecliptic longitude, latitude, RA, and Dec
-         * based on days since J2000.0 (d).
-         */
-        function getMoonCoords(d) {
-            const L = normDeg(218.316 + 13.176396 * d);       // Mean longitude
-            const M = normDeg(134.963 + 13.064993 * d) * DEG2RAD; // Mean anomaly
-            const F = normDeg(93.272 + 13.229350 * d) * DEG2RAD;  // Mean distance
-            const D = normDeg(297.850 + 12.190749 * d) * DEG2RAD; // Mean elongation
-
-            // Ecliptic longitude with major perturbations (Evection, Variation)
-            const lambdaDeg = normDeg(
-                L + 6.289 * Math.sin(M)
-                  + 1.274 * Math.sin(2 * D - M)
-                  + 0.658 * Math.sin(2 * D)
-                  - 0.214 * Math.sin(2 * M)
-                  - 0.110 * Math.sin(D)
-            );
-            const betaDeg = 5.128 * Math.sin(F); // Ecliptic latitude
-
-            const lambda = lambdaDeg * DEG2RAD;
-            const beta = betaDeg * DEG2RAD;
-            const epsilon = (23.439 - 0.0000004 * d) * DEG2RAD;
-
-            // Convert ecliptic to equatorial coordinates
-            const sinDec = Math.sin(beta) * Math.cos(epsilon) + Math.cos(beta) * Math.sin(epsilon) * Math.sin(lambda);
-            const dec = Math.asin(sinDec) * RAD2DEG;
-            const y = Math.sin(lambda) * Math.cos(epsilon) - Math.tan(beta) * Math.sin(epsilon);
-            const x = Math.cos(lambda);
-            const ra = normDeg(Math.atan2(y, x) * RAD2DEG);
-
-            return { ra, dec, lambdaDeg };
-        }
-
-        /**
-         * Calculate Greenwich Mean Sidereal Time (GMST) in degrees
-         */
-        function getGMST(jd) {
-            const d = jd - 2451545.0;
-            const gmstHours = 18.697374558 + 24.06570982441908 * d;
-            return normDeg((gmstHours % 24) * 15);
-        }
-
-        /**
-         * Calculate topocentric altitude (elevation above horizon in degrees)
-         * using arcsin(sin(lat)*sin(dec) + cos(lat)*cos(dec)*cos(H))
-         */
-        function calculateAltitude(raDeg, decDeg, jd, latDeg, lonDeg) {
-            const gmstDeg = getGMST(jd);
-            const lstDeg = normDeg(gmstDeg + lonDeg);
-            const H = normDeg(lstDeg - raDeg) * DEG2RAD; // Hour Angle
-
-            const lat = latDeg * DEG2RAD;
-            const dec = decDeg * DEG2RAD;
-
-            const sinAlt = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
-            // Clamp to [-1, 1] to prevent floating-point NaN
-            const clamped = Math.max(-1, Math.min(1, sinAlt));
-            return Math.asin(clamped) * RAD2DEG;
-        }
-
-        // ==========================================
-        // 3. Location Detection
-        // ==========================================
-        function formatCoords(lat, lon) {
-            const latDir = lat >= 0 ? 'N' : 'S';
-            const lonDir = lon >= 0 ? 'E' : 'W';
-            return `${Math.abs(lat).toFixed(4)}° ${latDir}, ${Math.abs(lon).toFixed(4)}° ${lonDir}`;
-        }
-
-        function updateLocationUI() {
-            coordsDisplayEl.textContent = formatCoords(state.lat, state.lon);
-            locationSourceEl.textContent = state.locationSource;
-            if (state.isDetected) {
-                locationDotEl.className = 'inline-block w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]';
-            } else {
-                locationDotEl.className = 'inline-block w-2 h-2 rounded-full bg-amber-400';
-            }
-        }
-
-        function detectLocation() {
-            if (!('geolocation' in navigator)) {
-                state.locationSource = 'Fallback (Maidenhead, UK)';
-                updateLocationUI();
-                return;
-            }
-
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    state.lat = position.coords.latitude;
-                    state.lon = position.coords.longitude;
-                    state.isDetected = true;
-                    state.locationSource = 'Detected Location';
-                    updateLocationUI();
-                    updateAndRender();
-                },
-                (error) => {
-                    console.warn('Geolocation unavailable or denied, using fallback:', error.message);
-                    state.isDetected = false;
-                    state.locationSource = 'Fallback (Maidenhead, UK)';
-                    updateLocationUI();
-                    updateAndRender();
-                },
-                { timeout: 8000, maximumAge: 60000 }
-            );
-        }
-
-        // ==========================================
-        // 4. Canvas Sizing & Starfield Generation
-        // ==========================================
-        function generateStars(count = 240) {
-            state.stars = [];
-            for (let i = 0; i < count; i++) {
-                state.stars.push({
-                    x: Math.random(),
-                    y: Math.random(),
-                    size: Math.random() * 1.3 + 0.3,
-                    alpha: Math.random() * 0.65 + 0.15,
-                    tint: Math.random() > 0.85 ? '#bae6fd' : (Math.random() > 0.8 ? '#fef3c7' : '#ffffff')
-                });
-            }
-        }
-
-        function resizeCanvas() {
-            state.dpr = window.devicePixelRatio || 1;
-            state.width = window.innerWidth;
-            state.height = window.innerHeight;
-
-            canvas.width = state.width * state.dpr;
-            canvas.height = state.height * state.dpr;
-            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-
-            updateAndRender();
-        }
-
-        // ==========================================
-        // 5. Rendering Pipeline
-        // ==========================================
-        function drawStarfield() {
-            // Subtle deep-space radial gradient background
-            const bgGrad = ctx.createRadialGradient(
-                state.width / 2, state.height / 2, 10,
-                state.width / 2, state.height / 2, Math.max(state.width, state.height) * 0.75
-            );
-            bgGrad.addColorStop(0, '#0a1020');
-            bgGrad.addColorStop(0.5, '#050811');
-            bgGrad.addColorStop(1, '#020306');
-            ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, 0, state.width, state.height);
-
-            // Draw individual stars
-            for (const star of state.stars) {
-                ctx.globalAlpha = star.alpha;
-                ctx.fillStyle = star.tint;
-                ctx.beginPath();
-                ctx.arc(star.x * state.width, star.y * state.height, star.size, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1;
-        }
-
-        function drawSun(cx, cy, baseScale) {
-            const sunRadius = Math.max(12, baseScale * 0.058);
-
-            // Outer warm glow halo
-            const glowGrad = ctx.createRadialGradient(cx, cy, sunRadius * 0.2, cx, cy, sunRadius * 4.2);
-            glowGrad.addColorStop(0, 'rgba(255, 220, 120, 0.9)');
-            glowGrad.addColorStop(0.25, 'rgba(245, 158, 11, 0.45)');
-            glowGrad.addColorStop(0.6, 'rgba(217, 119, 6, 0.12)');
-            glowGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
-            ctx.fillStyle = glowGrad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, sunRadius * 4.2, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Sun core
-            const coreGrad = ctx.createRadialGradient(cx - sunRadius * 0.2, cy - sunRadius * 0.2, sunRadius * 0.1, cx, cy, sunRadius);
-            coreGrad.addColorStop(0, '#fffbeb');
-            coreGrad.addColorStop(0.6, '#fde047');
-            coreGrad.addColorStop(1, '#f59e0b');
-            ctx.fillStyle = coreGrad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        function updateAndRender() {
-            const now = new Date();
-            const jd = getJulianDate(now);
-            const d = jd - 2451545.0; // Days since J2000.0
-
-            // Update top clock displays
-            localTimeDisplay.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' Local';
-            utcTimeDisplay.textContent = now.toISOString().substring(11, 19) + ' UTC';
-
-            // Calculate Sun & Moon altitudes
-            const sunCoords = getSunCoords(d);
-            const moonCoords = getMoonCoords(d);
-            const sunAlt = calculateAltitude(sunCoords.ra, sunCoords.dec, jd, state.lat, state.lon);
-            const moonAlt = calculateAltitude(moonCoords.ra, moonCoords.dec, jd, state.lat, state.lon);
-
-            // Update bottom readout numbers with 2 decimal places
-            sunAltitudeDisplay.textContent = `${sunAlt.toFixed(2)}°`;
-            moonAltitudeDisplay.textContent = `${moonAlt.toFixed(2)}°`;
-
-            // Clear & draw background starfield
-            drawStarfield();
-
-            // Center of the orrery
-            const cx = state.width / 2;
-            const cy = state.height / 2;
-            // Reserve space for top & bottom HUD panels
-            const minDim = Math.min(state.width * 0.92, state.height * 0.72);
-            const maxOrbitRadius = Math.max(100, minDim / 2);
-            const sunClearance = Math.max(26, maxOrbitRadius * 0.14);
-
-            // Compute orbital positions for all planets first so we can draw
-            // the connecting polyline cleanly behind the Sun and planet bodies.
-            const planetPositions = PLANETS.map((planet, index) => {
-                // Hybrid evenly-spaced radial layout so all 8 planets are clearly separated
-                const t = (index + 1) / PLANETS.length;
-                const orbitRadius = sunClearance + (maxOrbitRadius - sunClearance) * (0.65 * t + 0.35 * Math.pow(t, 0.85));
-
-                // Compute planet's exact heliocentric ecliptic longitude
-                // Negate angle for counter-clockwise astronomical view (looking down from North Ecliptic Pole)
-                const lonDeg = getPlanetLongitude(planet, d);
-                const angleRad = -lonDeg * DEG2RAD;
-                const px = cx + Math.cos(angleRad) * orbitRadius;
-                const py = cy + Math.sin(angleRad) * orbitRadius;
-                const pRadius = Math.max(2.5, planet.radius * Math.min(1.15, maxOrbitRadius / 300));
-
-                return { planet, orbitRadius, px, py, pRadius };
-            });
-
-            // 1. Draw subtle orbit rings
-            planetPositions.forEach(({ planet, orbitRadius }) => {
-                ctx.strokeStyle = planet.name === 'Earth' ? 'rgba(96, 165, 250, 0.25)' : 'rgba(255, 255, 255, 0.08)';
-                ctx.lineWidth = planet.name === 'Earth' ? 1.2 : 1;
-                ctx.beginPath();
-                ctx.arc(cx, cy, orbitRadius, 0, Math.PI * 2);
-                ctx.stroke();
-            });
-
-            // 2. Draw thin white connecting polyline from Sun -> Mercury -> ... -> Neptune
-            ctx.save();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-            ctx.lineWidth = 1;
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(cx, cy);
-            planetPositions.forEach(({ px, py }) => {
-                ctx.lineTo(px, py);
-            });
-            ctx.stroke();
-            ctx.restore();
-
-            // 3. Draw Sun at center (on top of the connecting line)
-            drawSun(cx, cy, maxOrbitRadius);
-
-            // 4. Draw each planet, Saturn's rings, Earth's Moon, and labels
-            planetPositions.forEach(({ planet, px, py, pRadius }) => {
-                // Saturn's Rings (drawn behind/around planet)
-                if (planet.hasRings) {
-                    ctx.save();
-                    ctx.translate(px, py);
-                    ctx.rotate(-0.4);
-                    ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
-                    ctx.lineWidth = Math.max(1.5, pRadius * 0.28);
-                    ctx.beginPath();
-                    ctx.ellipse(0, 0, pRadius * 2.15, pRadius * 0.72, 0, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.restore();
+            function initStars() {
+                const count = Math.min(260, Math.floor((viewW * viewH) / 5500));
+                stars = [];
+                for (let i = 0; i < count; i++) {
+                    stars.push({
+                        x: Math.random() * viewW,
+                        y: Math.random() * viewH,
+                        r: Math.random() * 1.45 + 0.35,
+                        baseAlpha: Math.random() * 0.65 + 0.2,
+                        twinkleSpeed: Math.random() * 0.0022 + 0.0006,
+                        phase: Math.random() * Math.PI * 2,
+                        tint: Math.random() > 0.85 ? '#c7d2fe' : (Math.random() > 0.9 ? '#fde68a' : '#f8fafc')
+                    });
                 }
+            }
 
-                // Draw Earth's Moon orbiting Earth at its accurate geocentric ecliptic longitude
-                if (planet.hasMoon) {
-                    const moonOrbitR = Math.max(14, pRadius * 3.1);
-                    ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
-                    ctx.lineWidth = 0.8;
+            function resizeCanvas() {
+                viewW = window.innerWidth;
+                viewH = window.innerHeight;
+                dpr = Math.max(1, window.devicePixelRatio || 1);
+
+                canvas.width = Math.floor(viewW * dpr);
+                canvas.height = Math.floor(viewH * dpr);
+                canvas.style.width = `${viewW}px`;
+                canvas.style.height = `${viewH}px`;
+
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                initStars();
+                updateAndRender();
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+
+            // =========================================================================
+            // 3. GEOLOCATION DETECTION WITH GRACEFUL FALLBACK
+            // =========================================================================
+            const locTextEl = document.getElementById('locationText');
+            const locDotEl = document.getElementById('locDot');
+
+            function formatCoord(lat, lon) {
+                const latDir = lat >= 0 ? 'N' : 'S';
+                const lonDir = lon >= 0 ? 'E' : 'W';
+                return `${Math.abs(lat).toFixed(2)}°${latDir}, ${Math.abs(lon).toFixed(2)}°${lonDir}`;
+            }
+
+            function setFallbackLocation() {
+                observer.lat = 51.5217;
+                observer.lon = -0.7177;
+                observer.isDefault = true;
+                locTextEl.textContent = `Maidenhead, UK (${formatCoord(observer.lat, observer.lon)})`;
+                locDotEl.classList.remove('bg-emerald-400', 'animate-pulse');
+                locDotEl.classList.add('bg-sky-400');
+                updateAndRender();
+            }
+
+            function detectLocation() {
+                if (!navigator.geolocation) {
+                    setFallbackLocation();
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        observer.lat = pos.coords.latitude;
+                        observer.lon = pos.coords.longitude;
+                        observer.isDefault = false;
+                        locTextEl.textContent = `Live Location (${formatCoord(observer.lat, observer.lon)})`;
+                        locDotEl.classList.remove('bg-amber-400', 'animate-pulse');
+                        locDotEl.classList.add('bg-emerald-400');
+                        updateAndRender();
+                    },
+                    () => {
+                        setFallbackLocation();
+                    },
+                    { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
+                );
+            }
+
+            // =========================================================================
+            // 4. ASTRONOMICAL CALCULATIONS (J2000, Sun, Planets, Moon, Altitudes)
+            // =========================================================================
+            function normalizeDeg(angle) {
+                let a = angle % 360;
+                if (a < 0) a += 360;
+                return a;
+            }
+
+            // Julian Date from JS Date object
+            function getJulianDate(date) {
+                return date.getTime() / 86400000 + 2440587.5;
+            }
+
+            // Greenwich Mean Sidereal Time (degrees)
+            function getGMST(jd) {
+                const d = jd - 2451545.0;
+                const T = d / 36525.0;
+                let gmst = 280.46061837 + 360.98564736629 * d + 0.000387933 * T * T - (T * T * T) / 38710000.0;
+                return normalizeDeg(gmst);
+            }
+
+            // Convert Ecliptic coordinates (lambda, beta in degrees) to Equatorial (RA, Dec in degrees)
+            function eclipticToEquatorial(lambdaDeg, betaDeg, epsDeg) {
+                const lam = lambdaDeg * DEG2RAD;
+                const bet = betaDeg * DEG2RAD;
+                const eps = epsDeg * DEG2RAD;
+
+                const sinDec = Math.sin(bet) * Math.cos(eps) + Math.cos(bet) * Math.sin(eps) * Math.sin(lam);
+                const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+
+                const y = Math.sin(lam) * Math.cos(eps) - Math.tan(bet) * Math.sin(eps);
+                const x = Math.cos(lam);
+                const ra = normalizeDeg(Math.atan2(y, x) * RAD2DEG);
+
+                return { ra, dec: dec * RAD2DEG };
+            }
+
+            // Compute Altitude (degrees) from Equatorial (RA, Dec), Julian Date, and Observer Lat/Lon
+            function getAltitudeDeg(raDeg, decDeg, jd, latDeg, lonDeg) {
+                const gmst = getGMST(jd);
+                const lst = normalizeDeg(gmst + lonDeg);
+                const haRad = normalizeDeg(lst - raDeg) * DEG2RAD;
+                const latRad = latDeg * DEG2RAD;
+                const decRad = decDeg * DEG2RAD;
+
+                const sinAlt = Math.sin(latRad) * Math.sin(decRad) +
+                               Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad);
+                return Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD2DEG;
+            }
+
+            // Heliocentric ecliptic longitude (degrees) using equation of center approximation
+            function getPlanetHeliocentricLon(planet, d) {
+                const L = normalizeDeg(planet.L0 + planet.n * d);
+                const M = normalizeDeg(L - planet.wBar) * DEG2RAD;
+                const e = planet.e;
+                // First & second-order equation of center
+                const C = (2 * e - (e * e * e) / 4) * Math.sin(M) +
+                          (1.25 * e * e) * Math.sin(2 * M);
+                return normalizeDeg(L + C * RAD2DEG);
+            }
+
+            // Solar Geocentric Ecliptic Longitude & Altitude
+            function getSunPosition(jd, latDeg, lonDeg) {
+                const d = jd - 2451545.0;
+                const T = d / 36525.0;
+                const eps = 23.439291 - 0.0130042 * T; // Obliquity of ecliptic (deg)
+
+                const g = normalizeDeg(357.5291 + 0.98560028 * d) * DEG2RAD; // Mean anomaly
+                const q = normalizeDeg(280.459 + 0.98564736 * d);           // Mean longitude
+                const L = normalizeDeg(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)); // Ecliptic lon
+
+                const eq = eclipticToEquatorial(L, 0, eps);
+                const alt = getAltitudeDeg(eq.ra, eq.dec, jd, latDeg, lonDeg);
+                return { lambda: L, ra: eq.ra, dec: eq.dec, altitude: alt };
+            }
+
+            // Lunar Geocentric Ecliptic Longitude/Latitude & Altitude (Meeus low-precision series)
+            function getMoonPosition(jd, latDeg, lonDeg) {
+                const d = jd - 2451545.0;
+                const T = d / 36525.0;
+                const eps = 23.439291 - 0.0130042 * T;
+
+                const Lp = normalizeDeg(218.316 + 13.176396 * d); // Mean longitude
+                const M  = normalizeDeg(134.963 + 13.064993 * d) * DEG2RAD; // Mean anomaly of Moon
+                const F  = normalizeDeg(93.272  + 13.229350 * d) * DEG2RAD; // Argument of latitude
+                const D  = normalizeDeg(297.850 + 12.190749 * d) * DEG2RAD; // Mean elongation
+                const Ms = normalizeDeg(357.529 + 0.9856003 * d) * DEG2RAD; // Sun mean anomaly
+
+                // Ecliptic longitude (deg)
+                const lambda = normalizeDeg(
+                    Lp
+                    + 6.289 * Math.sin(M)
+                    + 1.274 * Math.sin(2 * D - M)
+                    + 0.658 * Math.sin(2 * D)
+                    + 0.214 * Math.sin(2 * M)
+                    - 0.186 * Math.sin(Ms)
+                    - 0.114 * Math.sin(2 * F)
+                );
+
+                // Ecliptic latitude (deg)
+                const beta =
+                    5.128 * Math.sin(F)
+                    + 0.280 * Math.sin(M + F)
+                    + 0.277 * Math.sin(M - F)
+                    + 0.173 * Math.sin(2 * D - F);
+
+                const eq = eclipticToEquatorial(lambda, beta, eps);
+                const alt = getAltitudeDeg(eq.ra, eq.dec, jd, latDeg, lonDeg);
+                return { lambda, beta, ra: eq.ra, dec: eq.dec, altitude: alt };
+            }
+
+            // =========================================================================
+            // 5. MAIN RENDER & LIVE 1-SECOND UPDATE LOOP
+            // =========================================================================
+            const localClockEl = document.getElementById('localClock');
+            const utcClockEl   = document.getElementById('utcClock');
+            const sunAltEl     = document.getElementById('sunAltValue');
+            const moonAltEl    = document.getElementById('moonAltValue');
+
+            function updateAndRender() {
+                const now = new Date();
+                const jd = getJulianDate(now);
+                const d = jd - 2451545.0;
+                const timeMs = now.getTime();
+
+                // Update top clocks
+                localClockEl.textContent = now.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                utcClockEl.textContent = now.toISOString().substring(11, 19) + ' UTC';
+
+                // Compute Sun & Moon altitudes
+                const sunPos  = getSunPosition(jd, observer.lat, observer.lon);
+                const moonPos = getMoonPosition(jd, observer.lat, observer.lon);
+
+                sunAltEl.textContent  = `${sunPos.altitude.toFixed(2)}°`;
+                moonAltEl.textContent = `${moonPos.altitude.toFixed(2)}°`;
+
+                // Clear deep space background
+                const bgGrad = ctx.createRadialGradient(viewW / 2, viewH / 2, 0, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.75);
+                bgGrad.addColorStop(0, '#0c1324');
+                bgGrad.addColorStop(0.55, '#060a14');
+                bgGrad.addColorStop(1, '#020408');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                // Draw twinkling stars
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    const twinkle = 0.65 + 0.35 * Math.sin(timeMs * s.twinkleSpeed + s.phase);
+                    ctx.globalAlpha = s.baseAlpha * twinkle;
+                    ctx.fillStyle = s.tint;
                     ctx.beginPath();
-                    ctx.arc(px, py, moonOrbitR, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    const moonAngleRad = -moonCoords.lambdaDeg * DEG2RAD;
-                    const mx = px + Math.cos(moonAngleRad) * moonOrbitR;
-                    const my = py + Math.sin(moonAngleRad) * moonOrbitR;
-                    const mRadius = Math.max(1.6, pRadius * 0.36);
-
-                    ctx.fillStyle = '#e2e8f0';
-                    ctx.beginPath();
-                    ctx.arc(mx, my, mRadius, 0, Math.PI * 2);
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
                     ctx.fill();
                 }
+                ctx.globalAlpha = 1;
 
-                // Planet subtle glow
-                ctx.shadowColor = planet.color;
-                ctx.shadowBlur = planet.name === 'Earth' ? 10 : 6;
-                ctx.fillStyle = planet.color;
+                // Center and max orrery radius (leave comfortable margin for top & bottom HUD)
+                const cx = viewW / 2;
+                const cy = viewH / 2;
+                const safeHalfW = viewW * 0.44;
+                const safeHalfH = Math.max(120, viewH * 0.40);
+                const maxOrbitR = Math.min(safeHalfW, safeHalfH);
+
+                // Scale factor for planet radii on small screens
+                const sizeScale = Math.max(0.65, Math.min(1.15, maxOrbitR / 300));
+
+                // 1. Draw faint orbit paths
+                ctx.save();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+                ctx.lineWidth = 1;
+                PLANETS.forEach((planet) => {
+                    const orbitR = maxOrbitR * planet.orbitFactor;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, orbitR, 0, Math.PI * 2);
+                    ctx.stroke();
+                });
+                ctx.restore();
+
+                // Precompute each planet's (x, y) position
+                const planetPositions = PLANETS.map((planet) => {
+                    const lonDeg = getPlanetHeliocentricLon(planet, d);
+                    // Standard astronomical canvas orientation: 0° vernal equinox to the right, CCW positive
+                    const rad = -lonDeg * DEG2RAD;
+                    const orbitR = maxOrbitR * planet.orbitFactor;
+                    return {
+                        planet,
+                        lonDeg,
+                        orbitR,
+                        px: cx + Math.cos(rad) * orbitR,
+                        py: cy + Math.sin(rad) * orbitR
+                    };
+                });
+
+                // 2. Draw straight, thin white radial lines from the center of the Sun to each planet
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.lineWidth = 1;
+                planetPositions.forEach(({ px, py }) => {
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(px, py);
+                    ctx.stroke();
+                });
+                ctx.restore();
+
+                // 3. Draw glowing Sun at the center (on top of radial lines)
+                const sunR = Math.max(12, 21 * sizeScale);
+                const sunCorona = ctx.createRadialGradient(cx, cy, sunR * 0.2, cx, cy, sunR * 3.4);
+                sunCorona.addColorStop(0, 'rgba(255, 240, 175, 0.95)');
+                sunCorona.addColorStop(0.25, 'rgba(251, 191, 36, 0.55)');
+                sunCorona.addColorStop(0.6, 'rgba(245, 158, 11, 0.14)');
+                sunCorona.addColorStop(1, 'rgba(245, 158, 11, 0)');
+                ctx.fillStyle = sunCorona;
                 ctx.beginPath();
-                ctx.arc(px, py, pRadius, 0, Math.PI * 2);
+                ctx.arc(cx, cy, sunR * 3.4, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.shadowBlur = 0;
 
-                // Subtle planet label
-                ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
-                ctx.font = `500 ${Math.max(9, Math.min(11, maxOrbitRadius / 34))}px Inter, sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.fillText(planet.name, px, py + pRadius + 12);
+                const sunCore = ctx.createRadialGradient(cx - sunR * 0.25, cy - sunR * 0.25, sunR * 0.1, cx, cy, sunR);
+                sunCore.addColorStop(0, '#fffbeb');
+                sunCore.addColorStop(0.5, '#fcd34d');
+                sunCore.addColorStop(1, '#d97706');
+                ctx.fillStyle = sunCore;
+                ctx.beginPath();
+                ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 4. Draw Planets, Saturn's Rings, Earth's Moon & Labels
+                ctx.font = `${Math.max(10, Math.round(11 * sizeScale))}px Inter, sans-serif`;
+                ctx.textBaseline = 'middle';
+
+                planetPositions.forEach(({ planet, px, py }) => {
+                    const pR = Math.max(2.6, planet.radius * sizeScale);
+
+                    // Subtle planet atmospheric glow
+                    const pGlow = ctx.createRadialGradient(px, py, pR * 0.4, px, py, pR * 2.8);
+                    pGlow.addColorStop(0, planet.glow);
+                    pGlow.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = pGlow;
+                    ctx.beginPath();
+                    ctx.arc(px, py, pR * 2.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Saturn's rings (behind/around planet)
+                    if (planet.hasRings) {
+                        ctx.save();
+                        ctx.translate(px, py);
+                        ctx.rotate(-0.42);
+                        ctx.strokeStyle = 'rgba(230, 211, 163, 0.72)';
+                        ctx.lineWidth = Math.max(1.5, 2.2 * sizeScale);
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, pR * 2.15, pR * 0.75, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // Planet body
+                    ctx.fillStyle = planet.color;
+                    ctx.beginPath();
+                    ctx.arc(px, py, pR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Subtle sunlit highlight on planet
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+                    ctx.beginPath();
+                    ctx.arc(px - pR * 0.28, py - pR * 0.28, pR * 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Planet label
+                    ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+                    ctx.fillText(planet.name, px + pR + 7, py - 1);
+
+                    // Earth's Moon in accurate geocentric ecliptic longitude relative to Earth
+                    if (planet.isEarth) {
+                        const moonOrbitR = Math.max(15, 22 * sizeScale);
+                        const moonRad = -moonPos.lambda * DEG2RAD;
+                        const mx = px + Math.cos(moonRad) * moonOrbitR;
+                        const my = py + Math.sin(moonRad) * moonOrbitR;
+                        const mR = Math.max(2, 2.6 * sizeScale);
+
+                        // Faint lunar orbit ring around Earth
+                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.28)';
+                        ctx.lineWidth = 0.8;
+                        ctx.beginPath();
+                        ctx.arc(px, py, moonOrbitR, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        // Moon body
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.beginPath();
+                        ctx.arc(mx, my, mR, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Subtle Moon label
+                        ctx.save();
+                        ctx.font = `${Math.max(8, Math.round(9 * sizeScale))}px Inter, sans-serif`;
+                        ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+                        ctx.fillText('Moon', mx + mR + 4, my);
+                        ctx.restore();
+                    }
+                });
+            }
+
+            // Initialize app on load
+            window.addEventListener('load', () => {
+                resizeCanvas();
+                detectLocation();
+                // Update every 1 second using live current time
+                setInterval(updateAndRender, 1000);
             });
-        }
-
-        // ==========================================
-        // 6. Initialization & Live 1-Second Loop
-        // ==========================================
-        window.addEventListener('resize', resizeCanvas);
-
-        window.onload = () => {
-            generateStars(260);
-            updateLocationUI();
-            resizeCanvas();
-            detectLocation();
-
-            // Update canvas & readouts live every 1 second
-            setInterval(updateAndRender, 1000);
-        };
+        })();
     </script>
 </body>
 </html>
